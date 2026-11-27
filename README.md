@@ -8,6 +8,12 @@
   Interactive 3D WebGL elevator traffic simulator with above-ground &amp; underground building height controls, 6 switchable dispatch algorithms, EN/KR bilingual UI (English default), and LG EXAONE API efficiency optimization.
 </p>
 
+<p align="center">
+  <a href="https://vercel.com/new/import?s=https%3A%2F%2Fgithub.com%2Fknoxxr%2Felevator-3d-simulator-exaone">
+    <img src="https://vercel.com/button" alt="Deploy with Vercel" />
+  </a>
+</p>
+
 ---
 
 ## Features

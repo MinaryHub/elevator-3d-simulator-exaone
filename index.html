@@ -1,0 +1,2120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Interactive 3D WebGL Elevator Simulator with above-ground & underground building height controls, 6 dispatch algorithms, and LG EXAONE AI efficiency optimization." />
+  <title>3D Elevator Simulator · EXAONE AI</title>
+  <link rel="icon" type="image/svg+xml" href="/icons/favicon.svg" />
+  <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png" />
+  <link rel="manifest" href="/manifest.json" />
+  <style>
+    :root {
+      --bg: #0b1017;
+      --card: #121923;
+      --content: #0e141d;
+      --border: #243041;
+      --fg: #edf2f7;
+      --muted: #8b9bb0;
+      --primary: #2563eb;
+      --primary-fg: #ffffff;
+      --link: #38bdf8;
+      --up: #10b981;
+      --down: #0ea5e9;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+    }
+    html.light {
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --content: #f8fafc;
+      --border: #cbd5e1;
+      --fg: #0f172a;
+      --muted: #475569;
+      --primary: #2563eb;
+      --primary-fg: #ffffff;
+      --link: #0284c7;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0; min-height: 100%;
+      background: var(--bg); color: var(--fg);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans KR", sans-serif;
+      font-size: 14px; line-height: 1.4;
+      -webkit-font-smoothing: antialiased;
+    }
+    button, input, select { font: inherit; color: inherit; }
+    button { cursor: pointer; }
+    input[type="range"] { width: 100%; accent-color: var(--primary); cursor: pointer; margin: 2px 0; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-variant-numeric: tabular-nums; }
+    .xs { font-size: 12px; }
+    .muted { color: var(--muted); }
+    .hidden { display: none !important; }
+
+    .app-shell { max-width: 1520px; margin: 0 auto; padding: 12px 16px 20px; display: flex; flex-direction: column; gap: 12px; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; }
+    .subcard { background: var(--content); border: 1px solid var(--border); border-radius: 9px; }
+
+    /* Header */
+    .topbar { padding: 10px 14px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+    .brand { display: flex; align-items: center; gap: 11px; min-width: 0; }
+    .brand-icon { width: 38px; height: 38px; border-radius: 9px; overflow: hidden; flex-shrink: 0; border: 1px solid var(--border); background: #0b1220; display: flex; align-items: center; justify-content: center; }
+    .brand-icon img, .brand-icon svg { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .brand-title { font-size: 15px; font-weight: 650; margin: 0; letter-spacing: -0.01em; }
+    .brand-sub { font-size: 12px; color: var(--muted); margin: 1px 0 0; }
+    .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
+
+    .btn {
+      padding: 6px 10px; border-radius: 8px; border: 1px solid var(--border);
+      background: var(--content); font-size: 12px; font-weight: 500;
+      transition: opacity 0.15s ease, background 0.15s ease, border-color 0.15s ease;
+    }
+    .btn:hover { background: var(--card); }
+    .btn-primary { background: var(--primary); color: var(--primary-fg); border-color: var(--primary); }
+    .btn-primary:hover { opacity: 0.92; background: var(--primary); }
+    .btn-sm { padding: 4px 8px; border-radius: 6px; font-size: 12px; }
+    .seg-group { display: inline-flex; border-radius: 8px; border: 1px solid var(--border); background: var(--content); overflow: hidden; }
+    .seg-btn { border: 0; background: transparent; padding: 6px 8px; font-size: 12px; font-weight: 500; }
+    .seg-btn:hover { background: var(--card); }
+    .seg-btn[data-active="true"] { background: var(--primary); color: var(--primary-fg); }
+
+    /* Main Split */
+    .main-grid { display: grid; grid-template-columns: minmax(0, 1fr) 410px; gap: 12px; align-items: start; }
+    @media (max-width: 1060px) { .main-grid { grid-template-columns: 1fr; } }
+    .left-col { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+
+    /* Viewport */
+    .viewport-card { padding: 10px; display: flex; flex-direction: column; gap: 10px; }
+    .canvas-wrap {
+      position: relative; width: 100%; height: 530px;
+      overflow: hidden; border-radius: 10px; border: 1px solid var(--border);
+      user-select: none; touch-action: none;
+    }
+    @media (max-width: 640px) { .canvas-wrap { height: 370px; } }
+    .canvas-wrap canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+
+    .overlay-tl { position: absolute; top: 10px; left: 10px; display: flex; flex-wrap: wrap; gap: 6px; pointer-events: none; max-width: 62%; }
+    .overlay-tr { position: absolute; top: 10px; right: 10px; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 5px; max-width: 55%; }
+    .overlay-bottom { position: absolute; left: 10px; right: 10px; bottom: 8px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px; pointer-events: none; }
+    .hud-pill {
+      font-size: 12px; padding: 4px 9px; border-radius: 7px;
+      background: color-mix(in srgb, var(--card) 86%, transparent);
+      border: 1px solid var(--border); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+    }
+    .cam-btn {
+      font-size: 12px; padding: 4px 8px; border-radius: 6px;
+      border: 1px solid var(--border);
+      background: color-mix(in srgb, var(--card) 82%, transparent);
+      backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+    }
+    .cam-btn[data-active="true"] { background: var(--primary); color: var(--primary-fg); border-color: var(--primary); }
+    .legend { display: flex; align-items: center; gap: 10px; }
+    .swatch { width: 9px; height: 9px; border-radius: 2px; display: inline-block; margin-right: 4px; vertical-align: middle; }
+
+    /* Manual Call Bar */
+    .call-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; }
+    .call-group { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+    .input, .select {
+      padding: 5px 8px; border-radius: 7px; border: 1px solid var(--border);
+      background: var(--content); font-size: 12px;
+    }
+    .input-full { width: 100%; background: var(--card); padding: 6px 9px; }
+
+    /* Telemetry */
+    .telemetry-card { padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+    .kpi-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+    @media (max-width: 720px) { .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    .kpi-box { padding: 9px 10px; }
+    .kpi-val { font-size: 18px; font-weight: 650; margin-top: 2px; }
+    .bottom-split { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    @media (max-width: 760px) { .bottom-split { grid-template-columns: 1fr; } }
+    .chart-box { padding: 10px; display: flex; flex-direction: column; gap: 6px; }
+    .chart-stage { position: relative; width: 100%; height: 112px; }
+    .chart-stage canvas { width: 100%; height: 100%; display: block; }
+    .fleet-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; max-height: 112px; overflow-y: auto; padding-right: 2px; }
+    .fleet-item { background: var(--card); border: 1px solid var(--border); border-radius: 7px; padding: 6px 8px; font-size: 12px; }
+    .progress-track { width: 100%; height: 4px; border-radius: 99px; background: var(--border); overflow: hidden; margin-top: 4px; }
+    .progress-fill { height: 100%; border-radius: 99px; }
+
+    /* Sidebar Tabs */
+    .sidebar { overflow: hidden; display: flex; flex-direction: column; }
+    .tab-bar { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; padding: 6px; background: var(--content); border-bottom: 1px solid var(--border); }
+    .tab-btn { border: 1px solid transparent; background: transparent; padding: 7px 6px; border-radius: 8px; font-size: 12px; font-weight: 600; }
+    .tab-btn[data-active="true"] { background: var(--primary); color: var(--primary-fg); border-color: var(--primary); }
+    .tab-panel { padding: 14px; display: flex; flex-direction: column; gap: 14px; max-height: 770px; overflow-y: auto; }
+    .sec-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+    .sec-title { font-size: 12px; font-weight: 650; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); margin: 0; }
+    .row-between { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .stack-sm { display: flex; flex-direction: column; gap: 8px; }
+    .stack-xs { display: flex; flex-direction: column; gap: 5px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+    .pad-md { padding: 11px; }
+
+    .traffic-btn {
+      text-align: left; padding: 7px 9px; border-radius: 8px;
+      border: 1px solid var(--border); background: var(--card); font-size: 12px;
+    }
+    .traffic-btn[data-active="true"] {
+      border-color: var(--primary);
+      background: color-mix(in srgb, var(--primary) 14%, var(--card));
+    }
+    .algo-card {
+      padding: 9px 10px; border-radius: 9px; border: 1px solid var(--border);
+      background: var(--content); cursor: pointer; font-size: 12px;
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+    .algo-card[data-selected="true"] {
+      border-color: var(--primary);
+      background: color-mix(in srgb, var(--primary) 13%, var(--card));
+    }
+    .link-btn { border: 0; background: transparent; color: var(--link); font-size: 12px; padding: 0; font-weight: 500; }
+    .link-btn:hover { text-decoration: underline; }
+    .status-pill { font-size: 12px; padding: 2px 8px; border-radius: 99px; border: 1px solid var(--border); background: var(--card); color: var(--muted); }
+    .pre-box {
+      margin: 0; padding: 8px; border-radius: 7px; border: 1px solid var(--border);
+      background: var(--card); font-size: 12px; overflow: auto; max-height: 160px;
+    }
+    .scroll-thin::-webkit-scrollbar { width: 6px; height: 6px; }
+    .scroll-thin::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--muted) 35%, transparent); border-radius: 99px; }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="card topbar">
+      <div class="brand">
+        <div class="brand-icon">
+          <img src="/icons/icon-192.png" alt="3D Elevator Simulator Icon" onerror="this.style.display='none';this.nextElementSibling.style.display='block';" />
+          <svg style="display:none" viewBox="0 0 64 64" fill="none"><rect width="64" height="64" rx="14" fill="#131d2d"/><polygon points="32,8 48,16 48,48 32,56 16,48 16,16" fill="#38bdf8" fill-opacity="0.2" stroke="#7dd3fc"/><rect x="23" y="21" width="10" height="14" rx="2" fill="#cbd5e1"/><path d="M28 31V24M28 24L25 27M28 24L31 27" stroke="#10b981" stroke-width="2" stroke-linecap="round"/><rect x="31" y="34" width="10" height="14" rx="2" fill="#94a3b8"/><path d="M36 38V45M36 45L33 42M36 45L39 42" stroke="#38bdf8" stroke-width="2" stroke-linecap="round"/></svg>
+        </div>
+        <div>
+          <h1 id="t-title" class="brand-title">3D Elevator Simulator · EXAONE AI</h1>
+          <p id="t-subtitle" class="brand-sub">Above-ground &amp; underground building height controls, multi-car algorithms &amp; EXAONE API efficiency optimization</p>
+        </div>
+      </div>
+
+      <div class="toolbar">
+        <span id="sim-clock" class="mono xs subcard" style="padding:5px 9px;">00:00.0</span>
+        <button id="btn-play" class="btn btn-primary">Pause</button>
+        <div class="seg-group">
+          <button data-speed="0.5" class="seg-btn speed-btn">0.5x</button>
+          <button data-speed="1" class="seg-btn speed-btn" data-active="true">1x</button>
+          <button data-speed="2" class="seg-btn speed-btn">2x</button>
+          <button data-speed="4" class="seg-btn speed-btn">4x</button>
+          <button data-speed="8" class="seg-btn speed-btn">8x</button>
+        </div>
+        <button id="btn-reset" class="btn">Reset</button>
+        <div class="seg-group" aria-label="Language toggle">
+          <button data-lang="en" class="seg-btn lang-btn" data-active="true">EN</button>
+          <button data-lang="ko" class="seg-btn lang-btn">한국어</button>
+        </div>
+        <button id="btn-theme" class="btn" title="Toggle Theme">Light</button>
+      </div>
+    </header>
+
+    <!-- Main Split -->
+    <div class="main-grid">
+      <div class="left-col">
+        <!-- 3D Viewport -->
+        <section class="card viewport-card">
+          <div id="viewport-wrap" class="canvas-wrap">
+            <canvas id="gl-canvas"></canvas>
+            <canvas id="hud-canvas"></canvas>
+
+            <div class="overlay-tl">
+              <div id="badge-building" class="hud-pill mono">Above 15F (54.0m) · Basement B3 (-10.8m)</div>
+              <div id="badge-algo" class="hud-pill">Algorithm: LOOK</div>
+            </div>
+
+            <div class="overlay-tr">
+              <button data-cam="overview" class="cam-btn" data-active="true" id="t-cam-overview">Overview</button>
+              <button data-cam="lobby" class="cam-btn" id="t-cam-lobby">Lobby 1F</button>
+              <button data-cam="basement" class="cam-btn" id="t-cam-basement">Basement</button>
+              <button data-cam="front" class="cam-btn" id="t-cam-front">Front Cutaway</button>
+              <button id="btn-autorotate" class="cam-btn">Auto-Orbit</button>
+            </div>
+
+            <div class="overlay-bottom">
+              <div id="t-hint" class="hud-pill muted">Drag: 3D Orbit · Right-Drag/Shift: Pan · Scroll: Zoom</div>
+              <div class="hud-pill legend">
+                <span><span class="swatch" style="background:#10b981"></span><span id="t-leg-up">Up</span></span>
+                <span><span class="swatch" style="background:#0ea5e9"></span><span id="t-leg-down">Down</span></span>
+                <span><span class="swatch" style="background:#f59e0b"></span><span id="t-leg-doors">Boarding</span></span>
+                <span><span class="swatch" style="background:#ef4444"></span><span id="t-leg-long">Long Wait</span></span>
+              </div>
+            </div>
+          </div>
+
+          <div class="call-bar">
+            <div class="call-group">
+              <span id="t-manual-lbl" class="muted" style="font-weight:600;">Manual Call</span>
+              <select id="call-from" class="select"></select>
+              <span class="muted">→</span>
+              <select id="call-to" class="select"></select>
+              <select id="call-count" class="select"></select>
+              <button id="btn-manual-call" class="btn btn-primary btn-sm">Dispatch</button>
+            </div>
+            <div class="call-group">
+              <button id="btn-burst-up" class="btn btn-sm">Morning Rush +15</button>
+              <button id="btn-burst-down" class="btn btn-sm">Evening Rush +15</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Telemetry & Fleet -->
+        <section class="card telemetry-card">
+          <div class="kpi-grid">
+            <div class="subcard kpi-box">
+              <div id="t-kpi-wait" class="xs muted">Avg Wait</div>
+              <div id="kpi-avg-wait" class="kpi-val mono">0.0s</div>
+            </div>
+            <div class="subcard kpi-box">
+              <div id="t-kpi-max" class="xs muted">Max Wait</div>
+              <div id="kpi-max-wait" class="kpi-val mono">0.0s</div>
+            </div>
+            <div class="subcard kpi-box">
+              <div id="t-kpi-ride" class="xs muted">Avg Ride</div>
+              <div id="kpi-avg-ride" class="kpi-val mono">0.0s</div>
+            </div>
+            <div class="subcard kpi-box">
+              <div id="t-kpi-served" class="xs muted">Served / Waiting</div>
+              <div id="kpi-served" class="kpi-val mono">0 / 0</div>
+            </div>
+            <div class="subcard kpi-box">
+              <div id="t-kpi-energy" class="xs muted">Energy / Pax</div>
+              <div id="kpi-energy" class="kpi-val mono">0.00 Wh</div>
+            </div>
+          </div>
+
+          <div class="bottom-split">
+            <div class="subcard chart-box">
+              <div class="row-between xs">
+                <span id="t-trend-title" style="font-weight:600;">Live Avg Wait Trend</span>
+                <span id="t-trend-note" class="muted">Dashed line = algorithm change</span>
+              </div>
+              <div class="chart-stage"><canvas id="trend-canvas"></canvas></div>
+            </div>
+
+            <div class="subcard chart-box">
+              <div class="row-between xs">
+                <span id="t-fleet-title" style="font-weight:600;">Elevator Fleet Status</span>
+                <span id="fleet-summary" class="mono muted">4 active</span>
+              </div>
+              <div id="fleet-cards" class="fleet-grid scroll-thin"></div>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- Right Sidebar -->
+      <aside class="card sidebar">
+        <div class="tab-bar">
+          <button data-tab="config" data-active="true" class="tab-btn" id="t-tab-config">Building &amp; Algo</button>
+          <button data-tab="exaone" data-active="false" class="tab-btn" id="t-tab-exaone">EXAONE AI</button>
+          <button data-tab="heatmap" data-active="false" class="tab-btn" id="t-tab-heatmap">Floors &amp; Log</button>
+        </div>
+
+        <!-- Tab 1 -->
+        <div id="panel-config" class="tab-panel scroll-thin">
+          <div>
+            <div class="sec-head">
+              <h2 id="t-sec-bldg" class="sec-title">Building Above &amp; Underground Height</h2>
+              <span id="total-height-label" class="xs mono" style="color:var(--link);font-weight:600;">Total 64.8m</span>
+            </div>
+            <div class="subcard pad-md stack-sm xs">
+              <div>
+                <div class="row-between"><span id="t-lbl-above">Above-Ground Floors (1F ~ Top)</span><span id="val-above" class="mono" style="font-weight:600;">15F (54.0m)</span></div>
+                <input id="inp-above" type="range" min="3" max="36" value="15" />
+              </div>
+              <div>
+                <div class="row-between"><span id="t-lbl-base">Basement Floors (B1 ~ Bottom)</span><span id="val-basement" class="mono" style="font-weight:600;">3F (-10.8m)</span></div>
+                <input id="inp-basement" type="range" min="0" max="8" value="3" />
+              </div>
+              <div>
+                <div class="row-between"><span id="t-lbl-fh">Floor-to-Floor Height</span><span id="val-floor-h" class="mono" style="font-weight:600;">3.6m</span></div>
+                <input id="inp-floor-h" type="range" min="2.8" max="5.0" step="0.2" value="3.6" />
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <div class="sec-head"><h2 id="t-sec-fleet" class="sec-title">Elevator Fleet &amp; Specs</h2></div>
+            <div class="subcard pad-md stack-sm xs">
+              <div>
+                <div class="row-between"><span id="t-lbl-count">Number of Elevators</span><span id="val-elev-count" class="mono" style="font-weight:600;">4 cars</span></div>
+                <input id="inp-elev-count" type="range" min="1" max="8" value="4" />
+              </div>
+              <div class="grid-2">
+                <div>
+                  <div class="row-between"><span id="t-lbl-speed">Max Speed</span><span id="val-speed" class="mono">3.6 m/s</span></div>
+                  <input id="inp-speed" type="range" min="1.5" max="6.0" step="0.3" value="3.6" />
+                </div>
+                <div>
+                  <div class="row-between"><span id="t-lbl-cap">Capacity</span><span id="val-cap" class="mono">12 pax</span></div>
+                  <input id="inp-cap" type="range" min="6" max="20" step="2" value="12" />
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <div class="sec-head"><h2 id="t-sec-traffic" class="sec-title">Passenger Traffic Pattern</h2></div>
+            <div class="subcard pad-md stack-sm xs">
+              <div class="grid-2">
+                <button data-traffic="morning" class="traffic-btn" data-active="true"><div id="t-tr-m1" style="font-weight:600;">Morning Rush</div><div id="t-tr-m2" class="muted">1F/B → Upper</div></button>
+                <button data-traffic="evening" class="traffic-btn"><div id="t-tr-e1" style="font-weight:600;">Evening Rush</div><div id="t-tr-e2" class="muted">Upper → 1F/B</div></button>
+                <button data-traffic="lunch" class="traffic-btn"><div id="t-tr-l1" style="font-weight:600;">Lunch Peak</div><div id="t-tr-l2" class="muted">Lobby + Inter-floor</div></button>
+                <button data-traffic="balanced" class="traffic-btn"><div id="t-tr-b1" style="font-weight:600;">Balanced</div><div id="t-tr-b2" class="muted">Uniform Random</div></button>
+              </div>
+              <div>
+                <div class="row-between"><span id="t-lbl-rate">Arrival Rate</span><span id="val-rate" class="mono">36 pax/min</span></div>
+                <input id="inp-rate" type="range" min="6" max="90" step="6" value="36" />
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <div class="sec-head">
+              <h2 id="t-sec-algo" class="sec-title">Dispatch Algorithm</h2>
+              <button id="btn-run-benchmark" class="link-btn">Benchmark All 6</button>
+            </div>
+            <div id="algo-list" class="stack-xs"></div>
+            <div id="benchmark-box" class="hidden subcard pad-md stack-sm xs" style="margin-top:8px;">
+              <div class="row-between">
+                <span id="t-bench-title" style="font-weight:600;">3-Min Seeded Benchmark Comparison</span>
+                <button id="btn-close-bench" class="link-btn muted">Close</button>
+              </div>
+              <div id="benchmark-rows" class="stack-xs"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tab 2: EXAONE AI -->
+        <div id="panel-exaone" class="hidden tab-panel scroll-thin xs">
+          <div class="subcard pad-md stack-sm">
+            <div class="row-between">
+              <span id="t-ex-cfg" style="font-weight:650;">EXAONE API Configuration</span>
+              <span id="exaone-status-pill" class="status-pill">Idle</span>
+            </div>
+            <div class="stack-sm">
+              <label>
+                <span id="t-ex-url" class="muted" style="display:block;margin-bottom:3px;">API Endpoint (OpenAI-compatible / Vercel Proxy)</span>
+                <input id="exaone-url" type="text" value="/api/exaone" class="input input-full mono" />
+              </label>
+              <div class="grid-2">
+                <label>
+                  <span id="t-ex-model" class="muted" style="display:block;margin-bottom:3px;">Model ID</span>
+                  <select id="exaone-model" class="select input-full mono">
+                    <option value="k-exaone_v2.5">k-exaone_v2.5</option>
+                    <option value="exaone-4.0-32b">exaone-4.0-32b</option>
+                    <option value="exaone-3.5-32b-instruct">exaone-3.5-32b-instruct</option>
+                  </select>
+                </label>
+                <label>
+                  <span id="t-ex-effort" class="muted" style="display:block;margin-bottom:3px;">Reasoning Effort</span>
+                  <select id="exaone-effort" class="select input-full mono">
+                    <option value="low" selected>low (Fast · Recommended)</option>
+                    <option value="high">high (Balanced)</option>
+                    <option value="max">max (Deep)</option>
+                  </select>
+                </label>
+              </div>
+              <label>
+                <span id="t-ex-key" class="muted" style="display:block;margin-bottom:3px;">EXAONE API Key (Bearer Token, optional if set in Vercel env)</span>
+                <input id="exaone-key" type="password" placeholder="Enter LG AI Research EXAONE API Key" class="input input-full mono" />
+              </label>
+            </div>
+            <div class="stack-xs" style="padding-top:2px;">
+              <button id="btn-exaone-optimize" class="btn btn-primary" style="width:100%;padding:8px 10px;">Analyze &amp; Optimize via EXAONE API</button>
+              <button id="btn-local-optimize" class="btn" style="width:100%;padding:8px 10px;">Run Local AI Policy Search (No API Key Needed)</button>
+            </div>
+          </div>
+
+          <div class="subcard pad-md stack-sm">
+            <div class="row-between">
+              <span id="t-ex-res" style="font-weight:650;">AI Efficiency Diagnosis &amp; A/B Verification</span>
+              <span id="exaone-source-badge" class="muted">Not run</span>
+            </div>
+            <p id="exaone-summary" class="muted" style="margin:0;line-height:1.5;">
+              Sends current building height, basement depth, fleet specs, and live congestion telemetry to EXAONE to synthesize optimal dispatch weights, idle pre-positioning floors, and express split policies—then verifies exact gains via a same-seed A/B simulation.
+            </p>
+            <div id="exaone-ab-wrap" class="hidden stack-sm">
+              <div class="grid-3 mono" style="text-align:center;">
+                <div class="card" style="padding:7px;"><div id="t-ab-wait" class="muted" style="font-family:inherit;">Avg Wait</div><div id="ab-wait" style="font-weight:650;margin-top:2px;">-</div></div>
+                <div class="card" style="padding:7px;"><div id="t-ab-max" class="muted" style="font-family:inherit;">Max Wait</div><div id="ab-max" style="font-weight:650;margin-top:2px;">-</div></div>
+                <div class="card" style="padding:7px;"><div id="t-ab-energy" class="muted" style="font-family:inherit;">Energy/Pax</div><div id="ab-energy" style="font-weight:650;margin-top:2px;">-</div></div>
+              </div>
+              <div id="exaone-params-view" class="card mono stack-xs" style="padding:9px;"></div>
+              <div style="display:flex;gap:7px;">
+                <button id="btn-apply-policy" class="btn btn-primary" style="flex:1;">Apply EXAONE AI Policy Live</button>
+                <button id="btn-revert-policy" class="btn">Revert</button>
+              </div>
+            </div>
+          </div>
+
+          <details class="subcard pad-md">
+            <summary id="t-ex-details" style="cursor:pointer;font-weight:600;">API Request Payload &amp; Vercel Proxy Guide</summary>
+            <div class="stack-sm muted" style="margin-top:8px;">
+              <p id="t-ex-guide" style="margin:0;line-height:1.5;">
+                When deployed on Vercel, <code class="mono">/api/exaone</code> automatically proxies requests to <code class="mono">https://api.exaone.ai/v1/chat/completions</code> without browser CORS errors. You can either paste your key above or set <code class="mono">EXAONE_API_KEY</code> in Vercel Environment Variables.
+              </p>
+              <pre id="exaone-payload-preview" class="pre-box mono scroll-thin">{ "status": "Run optimization to inspect the live EXAONE API JSON payload." }</pre>
+            </div>
+          </details>
+        </div>
+
+        <!-- Tab 3: Heatmap & Log -->
+        <div id="panel-heatmap" class="hidden tab-panel scroll-thin xs">
+          <div>
+            <div class="sec-head">
+              <h2 id="t-sec-heat" class="sec-title">Live Floor Demand Heatmap</h2>
+              <span id="t-heat-sub" class="muted">Above / Basement</span>
+            </div>
+            <div id="heatmap-list" class="stack-xs scroll-thin" style="max-height:340px;overflow-y:auto;padding-right:3px;"></div>
+          </div>
+          <div style="border-top:1px solid var(--border);padding-top:12px;">
+            <div class="sec-head">
+              <h2 id="t-sec-log" class="sec-title">Dispatch Event Log</h2>
+              <button id="btn-clear-log" class="link-btn muted">Clear</button>
+            </div>
+            <div id="event-log" class="mono scroll-thin" style="max-height:260px;overflow-y:auto;padding-right:3px;"></div>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </div>
+<script>
+(() => {
+  'use strict';
+
+  /* =========================================================
+     I18N DICTIONARY (Default: English 'en', Toggleable to 'ko')
+     ========================================================= */
+  let currentLang = 'en';
+  const I18N = {
+    en: {
+      title: '3D Elevator Simulator · EXAONE AI',
+      subtitle: 'Above-ground & underground building height controls, multi-car algorithms & EXAONE API efficiency optimization',
+      pause: 'Pause', resume: 'Resume', reset: 'Reset',
+      themeLight: 'Light', themeDark: 'Dark',
+      camOverview: 'Overview', camLobby: 'Lobby 1F', camBasement: 'Basement', camFront: 'Front Cutaway', camAuto: 'Auto-Orbit',
+      hint: 'Drag: 3D Orbit · Right-Drag/Shift: Pan · Scroll: Zoom',
+      legUp: 'Up', legDown: 'Down', legDoors: 'Boarding', legLong: 'Long Wait',
+      manualLbl: 'Manual Call', dispatch: 'Dispatch', burstUp: 'Morning Rush +15', burstDown: 'Evening Rush +15',
+      paxUnit: n => `${n} pax`,
+      kpiWait: 'Avg Wait', kpiMax: 'Max Wait', kpiRide: 'Avg Ride', kpiServed: 'Served / Waiting', kpiEnergy: 'Energy / Pax',
+      trendTitle: 'Live Avg Wait Trend', trendNote: 'Dashed line = algorithm change',
+      fleetTitle: 'Elevator Fleet Status', fleetActive: n => `${n} active`,
+      tabConfig: 'Building & Algo', tabExaone: 'EXAONE AI', tabHeatmap: 'Floors & Log',
+      secBldg: 'Building Above & Underground Height',
+      totalH: m => `Total ${m}m`,
+      lblAbove: 'Above-Ground Floors (1F ~ Top)', valAbove: (n, m) => `${n}F (${m}m)`,
+      lblBase: 'Basement Floors (B1 ~ Bottom)', valBase: (n, m) => n > 0 ? `${n}F (-${m}m)` : 'None (0m)',
+      lblFh: 'Floor-to-Floor Height',
+      secFleet: 'Elevator Fleet & Specs',
+      lblCount: 'Number of Elevators', valCount: n => `${n} ${n === 1 ? 'car' : 'cars'}`,
+      lblSpeed: 'Max Speed', lblCap: 'Capacity',
+      secTraffic: 'Passenger Traffic Pattern',
+      trM1: 'Morning Rush', trM2: '1F/B → Upper',
+      trE1: 'Evening Rush', trE2: 'Upper → 1F/B',
+      trL1: 'Lunch Peak', trL2: 'Lobby + Inter-floor',
+      trB1: 'Balanced', trB2: 'Uniform Random',
+      lblRate: 'Arrival Rate', valRate: n => `${n} pax/min`,
+      secAlgo: 'Dispatch Algorithm', benchBtn: 'Benchmark All 6',
+      benchTitle: '3-Min Seeded Benchmark Comparison', close: 'Close',
+      activeTag: 'ACTIVE',
+      badgeBldg: (a, ah, b, bh) => `Above ${a}F (${ah}m) · Basement ${b > 0 ? 'B' + b + ' (-' + bh + 'm)' : 'None'}`,
+      badgeAlgo: id => `Algorithm: ${id}`,
+      stateUp: 'Rising', stateDown: 'Descending', stateIdle: 'Idle', stateDoors: 'Boarding',
+      exCfg: 'EXAONE API Configuration', exIdle: 'Idle',
+      exUrl: 'API Endpoint (OpenAI-compatible / Vercel Proxy)',
+      exModel: 'Model ID', exEffort: 'Reasoning Effort',
+      exKey: 'EXAONE API Key (Bearer Token, optional if set in Vercel env)',
+      exKeyPh: 'Enter LG AI Research EXAONE API Key',
+      exBtnApi: 'Analyze & Optimize via EXAONE API',
+      exBtnLocal: 'Run Local AI Policy Search (No API Key Needed)',
+      exRes: 'AI Efficiency Diagnosis & A/B Verification', exNotRun: 'Not run',
+      exDefaultSummary: 'Sends current building height, basement depth, fleet specs, and live congestion telemetry to EXAONE to synthesize optimal dispatch weights, idle pre-positioning floors, and express split policies—then verifies exact gains via a same-seed A/B simulation.',
+      abWait: 'Avg Wait', abMax: 'Max Wait', abEnergy: 'Energy/Pax',
+      applyPolicy: 'Apply EXAONE AI Policy Live', revertPolicy: 'Revert',
+      exDetails: 'API Request Payload & Vercel Proxy Guide',
+      exGuide: 'When deployed on Vercel, /api/exaone automatically proxies requests to https://api.exaone.ai/v1/chat/completions without browser CORS errors. You can paste your key above or set EXAONE_API_KEY in Vercel Environment Variables.',
+      secHeat: 'Live Floor Demand Heatmap', heatSub: 'Above / Basement',
+      secLog: 'Dispatch Event Log', clear: 'Clear',
+      waitLbl: (w, t) => `Wait ${w} · ${t}`,
+      noLogs: 'No dispatch events recorded yet.',
+      benchRow: (w, mx, e) => `Wait ${w}s · Max ${mx}s · ${e}Wh`,
+      paramBaseline: 'Baseline', paramPark: 'Idle Pre-Position Floors', paramSplit: 'High-Rise Express Split',
+      paramSplitOff: 'Disabled (All-Floor)', paramCluster: 'Dest Cluster / Stop Penalty', paramDwell: 'Door Dwell Scale',
+      statusCalling: 'Calling EXAONE API...', statusOk: 'EXAONE API Connected',
+      statusLocalDone: 'Local Optimizer Done', statusApplied: 'AI Policy Active',
+      statusNoKey: 'No Key → Local AI Search', statusFallback: 'API Error → Local Fallback',
+      srcLocal: 'Local Multi-Objective AI Search',
+      srcNoKey: 'Local AI Search (No API Key)',
+      srcFallback: 'Local AI Fallback (API Error)',
+      logStop: (name, fl, ex, bo, cur, cap) => `${name} · ${fl} stop (out ${ex} / in ${bo}, load ${cur}/${cap})`,
+      logAlgo: name => `Algorithm switched → ${name}`,
+      logTraffic: name => `Traffic pattern → ${name}`,
+      logManual: (f, t, n) => `Manual call: ${f} → ${t} (${n} pax)`,
+      logBurstUp: 'Morning rush burst: +15 passengers spawned at lobby/basement',
+      logBurstDown: 'Evening rush burst: +15 passengers spawned at upper floors',
+      logAiApplied: 'Applied EXAONE AI optimized dispatch policy live.',
+      logReverted: a => `Reverted to previous algorithm (${a}).`,
+      logExaoneDone: m => `EXAONE API (${m}) efficiency analysis complete.`,
+      algos: {
+        SCAN: { name: 'SCAN (Classic Elevator)', desc: 'Sweeps all the way to top & bottom boundaries before reversing direction.' },
+        LOOK: { name: 'LOOK (Smart Scan)', desc: 'Reverses immediately after serving the furthest pending call in its direction.' },
+        NEAREST: { name: 'Nearest Car (Min ETA)', desc: 'Dispatches each hall call to the car with the shortest estimated arrival time.' },
+        ZONING: { name: 'Zone Split (Basement / Low / High)', desc: 'Partitions floors into dedicated zones to cut intermediate stops and cross-travel.' },
+        DCS: { name: 'Destination Dispatch (DCS)', desc: 'Groups passengers with matching destination floors into the same car.' },
+        EXAONE_AI: { name: 'EXAONE AI Adaptive', desc: 'Applies EXAONE-tuned multi-objective dispatch weights, idle pre-positioning & express split.' }
+      },
+      localSummary: (a, b, c, patName, stratName, baseAlgo) =>
+        `Evaluated 4 candidate policies for this ${a}F / B${b} building (${c} cars, ${patName}). "${stratName}" achieved the best combined reduction in wait time and energy vs ${baseAlgo}.`,
+      stratNames: [
+        'Lobby/Basement Pre-Positioning + Destination Clustering',
+        'Upper-Floor Idle Staging + High-Rise Express Split',
+        'Bidirectional Balanced Control + Anti-Starvation',
+        'Eco Low-Stop Clustering Policy'
+      ]
+    },
+    ko: {
+      title: '3D 엘리베이터 시뮬레이터 · EXAONE AI',
+      subtitle: '지상·지하 빌딩 높이 제어, 다중 호기 배차 알고리즘 비교 및 EXAONE API 효율 최적화',
+      pause: '일시정지', resume: '재개', reset: '초기화',
+      themeLight: '라이트', themeDark: '다크',
+      camOverview: '전체', camLobby: '로비 1F', camBasement: '지하층', camFront: '정면 단면', camAuto: '자동회전',
+      hint: '드래그: 3D 회전 · 우클릭/Shift+드래그: 이동 · 휠: 확대/축소',
+      legUp: '상승', legDown: '하강', legDoors: '승하차', legLong: '장기대기',
+      manualLbl: '수동 호출', dispatch: '호출 생성', burstUp: '출근 러시 +15명', burstDown: '퇴근 러시 +15명',
+      paxUnit: n => `${n}명`,
+      kpiWait: '평균 대기시간', kpiMax: '최대 대기시간', kpiRide: '평균 탑승시간', kpiServed: '완료 / 대기 승객', kpiEnergy: '에너지 / 인당',
+      trendTitle: '실시간 평균 대기시간 추이', trendNote: '점선 = 알고리즘 변경 시점',
+      fleetTitle: '호기별 실시간 운행 상태', fleetActive: n => `${n}대 가동중`,
+      tabConfig: '빌딩 · 알고리즘', tabExaone: 'EXAONE AI 최적화', tabHeatmap: '층별 분석 · 로그',
+      secBldg: '빌딩 지상 · 지하 높이 설정',
+      totalH: m => `총 연직 ${m}m`,
+      lblAbove: '지상 층수 (1F ~ 최고층)', valAbove: (n, m) => `${n}층 (${m}m)`,
+      lblBase: '지하 층수 (B1 ~ 최하층)', valBase: (n, m) => n > 0 ? `${n}층 (-${m}m)` : '없음 (0m)',
+      lblFh: '층고 (Floor-to-Floor 높이)',
+      secFleet: '엘리베이터 대수 · 사양',
+      lblCount: '엘리베이터 대수', valCount: n => `${n}대`,
+      lblSpeed: '최고 속도', lblCap: '대당 정원',
+      secTraffic: '승객 교통 패턴',
+      trM1: '출근 러시', trM2: '1F·지하 → 상층',
+      trE1: '퇴근 러시', trE2: '상층 → 1F·지하',
+      trL1: '점심 피크', trL2: '로비·층간 혼재',
+      trB1: '균등 분산', trB2: '전 층 무작위',
+      lblRate: '승객 발생 빈도', valRate: n => `분당 ${n}명`,
+      secAlgo: '엘리베이터 배차 알고리즘', benchBtn: '6종 동일조건 벤치마크',
+      benchTitle: '동일 승객 시드 3분 시뮬레이션 비교', close: '닫기',
+      activeTag: '활성',
+      badgeBldg: (a, ah, b, bh) => `지상 ${a}F (${ah}m) · 지하 ${b > 0 ? 'B' + b + ' (-' + bh + 'm)' : '없음'}`,
+      badgeAlgo: id => `알고리즘: ${id}`,
+      stateUp: '상승중', stateDown: '하강중', stateIdle: '대기', stateDoors: '승하차',
+      exCfg: 'EXAONE API 연동 설정', exIdle: '대기중',
+      exUrl: 'API 엔드포인트 (OpenAI 호환 / Vercel 프록시)',
+      exModel: '모델 ID', exEffort: '추론 강도 (reasoning_effort)',
+      exKey: 'EXAONE API Key (Bearer Token, Vercel 환경변수 설정 시 생략 가능)',
+      exKeyPh: 'LG AI Research 발급 키 입력',
+      exBtnApi: 'EXAONE API로 실시간 효율 분석 및 최적화',
+      exBtnLocal: 'API 키 없이 로컬 AI 탐색 최적화 체험 (A/B 검증)',
+      exRes: 'AI 효율성 진단 및 A/B 검증 결과', exNotRun: '미실행',
+      exDefaultSummary: '현재 빌딩 층수·지하 깊이·대수·교통 패턴 데이터를 EXAONE 모델에 전달해 대기시간과 이동 에너지를 줄이는 배차 가중치, 유휴 대기층 배치, 급행 분리층을 자동 산출하고 동일 시드 A/B 시뮬레이션으로 개선율을 검증합니다.',
+      abWait: '평균 대기', abMax: '최대 대기', abEnergy: '에너지 효율',
+      applyPolicy: 'EXAONE AI 정책 실시간 적용', revertPolicy: '이전 복원',
+      exDetails: 'API 요청 페이로드 & Vercel 프록시 안내',
+      exGuide: 'Vercel 배포 시 /api/exaone 서버리스 함수가 https://api.exaone.ai/v1/chat/completions로 CORS 오류 없이 자동 중계합니다. 위 입력란에 키를 넣거나 Vercel 환경변수 EXAONE_API_KEY를 설정하세요.',
+      secHeat: '층별 실시간 대기 · 호출 히트맵', heatSub: '지상 / 지하',
+      secLog: '배차 이벤트 로그', clear: '지우기',
+      waitLbl: (w, t) => `대기 ${w} · ${t}`,
+      noLogs: '아직 기록된 배차 이벤트가 없습니다.',
+      benchRow: (w, mx, e) => `대기 ${w}s · 최대 ${mx}s · ${e}Wh`,
+      paramBaseline: '비교 기준', paramPark: '유휴 선제배치 층', paramSplit: '고층 급행 분리층',
+      paramSplitOff: '비활성 (전층 통합)', paramCluster: '목적층 클러스터 / 정차 페널티', paramDwell: '도어 체류 최적화 배율',
+      statusCalling: 'EXAONE API 호출중...', statusOk: 'EXAONE API 연결 성공',
+      statusLocalDone: '로컬 최적화 완료', statusApplied: 'AI 정책 적용중',
+      statusNoKey: 'API 키 미입력 → 로컬 탐색', statusFallback: 'API 오류 → 로컬 폴백',
+      srcLocal: '로컬 다목적 AI 탐색',
+      srcNoKey: '로컬 AI 탐색 (API 키 미입력)',
+      srcFallback: '로컬 AI 폴백 (API 오류)',
+      logStop: (name, fl, ex, bo, cur, cap) => `${name} · ${fl} 정차 (하차 ${ex} / 승차 ${bo}, 탑승 ${cur}/${cap})`,
+      logAlgo: name => `알고리즘 변경 → ${name}`,
+      logTraffic: name => `교통 패턴 변경 → ${name}`,
+      logManual: (f, t, n) => `수동 호출: ${f} → ${t} (${n}명)`,
+      logBurstUp: '로비/지하 출근 러시 승객 15명 일괄 호출',
+      logBurstDown: '상층 퇴근 러시 승객 15명 일괄 호출',
+      logAiApplied: 'EXAONE AI 최적화 정책을 실시간 시뮬레이션에 적용했습니다.',
+      logReverted: a => `이전 알고리즘(${a})으로 복원했습니다.`,
+      logExaoneDone: m => `EXAONE API(${m}) 효율 분석 완료`,
+      algos: {
+        SCAN: { name: 'SCAN (기본 엘리베이터)', desc: '최상층·최하층 끝까지 왕복하며 경로상 호출을 순차 처리합니다.' },
+        LOOK: { name: 'LOOK (개선 스캔)', desc: '진행 방향의 마지막 요청 층까지만 이동 후 즉시 방향을 전환합니다.' },
+        NEAREST: { name: 'Nearest Car (최단 ETA)', desc: '호출 시점에 예상 도착 시간이 가장 짧은 호기에 즉시 배차합니다.' },
+        ZONING: { name: 'Zone Split (지하·저층·고층 분할)', desc: '엘리베이터를 구간별 전담 존으로 나누어 정차 횟수와 교차 이동을 줄입니다.' },
+        DCS: { name: 'Destination Dispatch (목적층 군관리)', desc: '유사한 목적층 승객을 같은 호기로 묶어 배차하는 고층 빌딩 군관리 방식입니다.' },
+        EXAONE_AI: { name: 'EXAONE AI Adaptive (AI 최적화)', desc: 'EXAONE API가 산출한 다목적 비용 가중치·유휴 선제배치·급행분리 정책을 실시간 적용합니다.' }
+      },
+      localSummary: (a, b, c, patName, stratName, baseAlgo) =>
+        `현재 빌딩(지상 ${a}F / 지하 ${b}층, ${c}대) '${patName}' 패턴 분석 결과, 「${stratName}」 정책이 기존 ${baseAlgo} 대비 대기시간과 에너지를 가장 크게 개선했습니다.`,
+      stratNames: [
+        '로비·지하 선제 배치 + 목적층 클러스터링',
+        '상층 분산 선제 대기 + 급행 구간 분리',
+        '양방향 균형 군관리 + 장기대기 방지',
+        '에너지 절감형 저정차 클러스터 정책'
+      ]
+    }
+  };
+  const T = () => I18N[currentLang];
+
+  function mulberry32(seed) {
+    let a = seed >>> 0;
+    return function() {
+      a |= 0; a = (a + 0x6D2B79F5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
+  const lerp = (a, b, t) => a + (b - a) * t;
+
+  const ALGO_IDS = ['SCAN', 'LOOK', 'NEAREST', 'ZONING', 'DCS', 'EXAONE_AI'];
+  const DEFAULT_AI_POLICY = {
+    wDistance: 1.0, wDirectionPenalty: 2.2, wLoadFactor: 1.8, wStopPenalty: 2.4,
+    wWaitUrgency: 0.45, wDestCluster: 2.1, expressSplitRatio: 0.55,
+    doorDwellScale: 0.88, idleParkingRatios: [0.0, 0.35, 0.7], rebalanceIdle: true
+  };
+
+  class ElevatorSimulation {
+    constructor(config, seed = 42) {
+      this.config = {
+        aboveFloors: 15, basementFloors: 3, floorHeight: 3.6,
+        elevatorCount: 4, maxSpeed: 3.6, accel: 1.4, capacity: 12,
+        trafficPattern: 'morning', arrivalRatePerMin: 36,
+        algorithm: 'LOOK', aiPolicy: { ...DEFAULT_AI_POLICY }, ...config
+      };
+      this.rng = mulberry32(seed);
+      this.reset();
+    }
+
+    get totalFloors() { return this.config.aboveFloors + this.config.basementFloors; }
+    get groundIdx() { return this.config.basementFloors; }
+    formatFloor(lvl) { const rel = lvl - this.groundIdx; return rel >= 0 ? `${rel + 1}F` : `B${-rel}`; }
+    levelToY(lvl) { return (lvl - this.groundIdx) * this.config.floorHeight; }
+
+    reset(seed) {
+      if (seed !== undefined) this.rng = mulberry32(seed);
+      this.time = 0; this.spawnAccum = 0; this.nextPassengerId = 1;
+      this.waiting = []; this.completed = []; this.recentExits = [];
+      this.floorDemandUp = new Array(this.totalFloors).fill(0);
+      this.floorDemandDown = new Array(this.totalFloors).fill(0);
+      this.totalEnergyWh = 0; this.totalTravelMeters = 0; this.logs = [];
+      this.elevators = [];
+      const count = this.config.elevatorCount;
+      for (let i = 0; i < count; i++) {
+        let initLvl = this.groundIdx;
+        if (count >= 3 && i > 0) {
+          initLvl = clamp(Math.round(this.groundIdx + (i / count) * (this.config.aboveFloors - 1) * 0.6), 0, this.totalFloors - 1);
+        }
+        this.elevators.push({
+          id: i, name: `E${i + 1}`, levelPos: initLvl, velocity: 0, dir: 0,
+          state: 'IDLE', doorOpen: 0, stateTimer: 0, targetLevel: null,
+          passengers: [], assignedCalls: new Set(), stops: new Set(),
+          energyWh: 0, travelMeters: 0, aiDispatched: false, idleTimer: 0
+        });
+      }
+      this.updateZones();
+    }
+
+    updateZones() {
+      const n = this.elevators.length, tot = this.totalFloors;
+      this.zones = [];
+      for (let i = 0; i < n; i++) {
+        const lo = Math.floor((i * tot) / n);
+        const hi = Math.floor(((i + 1) * tot) / n) - 1;
+        this.zones.push([lo, Math.max(lo, hi)]);
+      }
+    }
+
+    addLog(msg) {
+      if (this.headless) return;
+      this.logs.unshift({ t: this.time, msg });
+      if (this.logs.length > 80) this.logs.pop();
+    }
+
+    sampleOriginDest() {
+      const tot = this.totalFloors, g = this.groundIdx, above = this.config.aboveFloors, base = this.config.basementFloors;
+      const pat = this.config.trafficPattern, r = this.rng;
+      const pickLobbyOrBase = () => (base === 0 || r() < 0.68 ? g : Math.floor(r() * base));
+      const pickUpper = () => (above <= 1 ? g : g + 1 + Math.floor(r() * (above - 1)));
+      const pickAny = () => Math.floor(r() * tot);
+
+      let from = g, to = g;
+      if (pat === 'morning') {
+        if (r() < 0.76) { from = pickLobbyOrBase(); to = pickUpper(); } else { from = pickAny(); to = pickAny(); }
+      } else if (pat === 'evening') {
+        if (r() < 0.76) { from = pickUpper(); to = pickLobbyOrBase(); } else { from = pickAny(); to = pickAny(); }
+      } else if (pat === 'lunch') {
+        const p = r();
+        if (p < 0.38) { from = pickUpper(); to = pickLobbyOrBase(); }
+        else if (p < 0.76) { from = pickLobbyOrBase(); to = pickUpper(); }
+        else { from = pickAny(); to = pickAny(); }
+      } else { from = pickAny(); to = pickAny(); }
+      if (from === to) to = (from + 1 + Math.floor(r() * Math.max(1, tot - 1))) % tot;
+      return { from, to };
+    }
+
+    spawnPassenger(from, to) {
+      if (from === to) return null;
+      from = clamp(from, 0, this.totalFloors - 1);
+      to = clamp(to, 0, this.totalFloors - 1);
+      const dir = to > from ? 1 : -1;
+      const p = {
+        id: this.nextPassengerId++, from, to, dir, spawnTime: this.time,
+        boardTime: null, arriveTime: null, assignedCar: null,
+        slotOffset: (this.rng() - 0.5) * 0.9, hue: dir > 0 ? 155 : 200
+      };
+      this.waiting.push(p);
+      if (dir > 0) this.floorDemandUp[from]++; else this.floorDemandDown[from]++;
+      this.assignCall(p);
+      return p;
+    }
+
+    assignCall(p) {
+      const algo = this.config.algorithm;
+      let bestCar = null, bestScore = Infinity;
+      for (const car of this.elevators) {
+        const score = this.scoreCarForPassenger(car, p, algo);
+        if (score < bestScore) { bestScore = score; bestCar = car; }
+      }
+      if (bestCar) {
+        p.assignedCar = bestCar.id;
+        bestCar.assignedCalls.add(p.id);
+        bestCar.stops.add(p.from);
+        bestCar.aiDispatched = (algo === 'EXAONE_AI');
+      }
+    }
+
+    scoreCarForPassenger(car, p, algo) {
+      const dist = Math.abs(car.levelPos - p.from);
+      const loadRatio = (car.passengers.length + car.assignedCalls.size) / this.config.capacity;
+      const fullPenalty = loadRatio >= 1.0 ? 80 : loadRatio >= 0.85 ? 25 : 0;
+      const movingToward = car.dir === 0 || (car.dir > 0 && p.from >= car.levelPos - 0.15) || (car.dir < 0 && p.from <= car.levelPos + 0.15);
+      const sameDir = car.dir === 0 || car.dir === p.dir;
+
+      if (algo === 'SCAN') {
+        const span = this.totalFloors;
+        let cost = dist;
+        if (car.dir !== 0 && (!movingToward || !sameDir)) {
+          cost = (car.dir > 0 ? (span - 1 - car.levelPos) : car.levelPos) + (car.dir > 0 ? (span - 1 - p.from) : p.from) + 4;
+        }
+        return cost + car.stops.size * 1.2 + fullPenalty;
+      }
+      if (algo === 'LOOK') {
+        let cost = dist;
+        if (car.dir !== 0 && (!movingToward || !sameDir)) cost = dist * 2.1 + car.stops.size * 2.0 + 4;
+        return cost + car.stops.size * 1.4 + fullPenalty;
+      }
+      if (algo === 'NEAREST') {
+        let cost = dist * 1.1;
+        if (car.dir !== 0 && !movingToward) cost += 6 + dist * 0.9;
+        if (car.dir !== 0 && !sameDir) cost += 4;
+        return cost + car.stops.size * 1.6 + loadRatio * 4 + fullPenalty;
+      }
+      if (algo === 'ZONING') {
+        const [zlo, zhi] = this.zones[car.id] || [0, this.totalFloors - 1];
+        const inZone = (p.to >= zlo && p.to <= zhi) || (p.from >= zlo && p.from <= zhi && p.from !== this.groundIdx);
+        let cost = dist * 1.0 + car.stops.size * 1.5 + loadRatio * 5 + fullPenalty;
+        if (!inZone) cost += 14;
+        if (car.dir !== 0 && !movingToward) cost += 7;
+        return cost;
+      }
+      if (algo === 'DCS') {
+        let bonus = 0;
+        if (movingToward && sameDir) {
+          for (const bp of car.passengers) { const d = Math.abs(bp.to - p.to); if (d === 0) bonus += 6.5; else if (d <= 2) bonus += 2.6; }
+          for (const wp of this.waiting) {
+            if (wp.assignedCar === car.id && wp.id !== p.id) {
+              const d = Math.abs(wp.to - p.to);
+              if (d === 0) bonus += 4.5; else if (d <= 2) bonus += 1.8;
+            }
+          }
+        }
+        const stopPen = car.stops.has(p.from) ? -3.0 : car.stops.size * 2.0;
+        let cost = dist * 0.95 + stopPen + loadRatio * 5.5 + fullPenalty - Math.min(bonus, 12);
+        if (car.dir !== 0 && (!movingToward || !sameDir)) cost += 9 + dist * 0.9;
+        return cost;
+      }
+
+      const pol = this.config.aiPolicy || DEFAULT_AI_POLICY;
+      const waitAge = Math.max(0, this.time - p.spawnTime);
+      let cost = dist * pol.wDistance;
+      if (car.dir !== 0 && (!movingToward || !sameDir)) cost += (5.0 + dist * 0.8) * pol.wDirectionPenalty;
+      cost += loadRatio * 6.0 * pol.wLoadFactor + fullPenalty;
+      cost += (car.stops.has(p.from) ? -2.8 : car.stops.size * pol.wStopPenalty);
+
+      let clusterBonus = 0;
+      if (movingToward && sameDir) {
+        for (const bp of car.passengers) { const dd = Math.abs(bp.to - p.to); if (dd === 0) clusterBonus += 3.2; else if (dd <= 2) clusterBonus += 1.4; }
+        for (const wp of this.waiting) {
+          if (wp.assignedCar === car.id && wp.id !== p.id) {
+            const dd = Math.abs(wp.to - p.to);
+            if (dd === 0) clusterBonus += 2.6; else if (dd <= 2) clusterBonus += 1.0;
+          }
+        }
+      }
+      cost -= Math.min(clusterBonus, 6.0) * pol.wDestCluster;
+
+      if (this.elevators.length >= 4 && pol.expressSplitRatio > 0.1 && pol.expressSplitRatio < 0.95) {
+        const splitLvl = this.groundIdx + Math.round(this.config.aboveFloors * pol.expressSplitRatio);
+        const isHighTrip = p.to >= splitLvl || p.from >= splitLvl;
+        const isHighCar = car.id >= Math.floor(this.elevators.length / 2);
+        if (isHighTrip !== isHighCar) cost += 6.5;
+      }
+      if (waitAge > 18) cost += dist * pol.wWaitUrgency * Math.min(3, (waitAge - 18) / 12);
+      return cost;
+    }
+
+    rebalanceWaitingCalls() {
+      const algo = this.config.algorithm;
+      for (const p of this.waiting) {
+        const curCar = this.elevators[p.assignedCar];
+        const age = this.time - p.spawnTime;
+        if (!curCar || (algo === 'EXAONE_AI' && age > 22 && Math.abs(curCar.levelPos - p.from) > 4)) {
+          if (curCar) curCar.assignedCalls.delete(p.id);
+          this.assignCall(p);
+        }
+      }
+    }
+
+    chooseNextTarget(car) {
+      const algo = this.config.algorithm;
+      const stopSet = new Set();
+      for (const p of car.passengers) stopSet.add(p.to);
+      for (const p of this.waiting) if (p.assignedCar === car.id) stopSet.add(p.from);
+      car.stops = stopSet;
+
+      if (stopSet.size === 0) {
+        if (algo === 'EXAONE_AI' && this.config.aiPolicy.rebalanceIdle && car.idleTimer > 4.0) {
+          const ratios = this.config.aiPolicy.idleParkingRatios || [0.0, 0.35, 0.7];
+          const ratio = ratios[car.id % ratios.length] || 0;
+          const parkLvl = ratio < 0
+            ? clamp(Math.round(this.groundIdx + ratio * this.config.basementFloors), 0, this.groundIdx)
+            : clamp(Math.round(this.groundIdx + ratio * (this.config.aboveFloors - 1)), 0, this.totalFloors - 1);
+          if (Math.abs(car.levelPos - parkLvl) > 0.25) { car.dir = parkLvl > car.levelPos ? 1 : -1; return parkLvl; }
+        } else if (algo === 'ZONING' && car.idleTimer > 4.0) {
+          const [zlo, zhi] = this.zones[car.id] || [this.groundIdx, this.groundIdx];
+          const home = car.id === 0 ? this.groundIdx : Math.round((zlo + zhi) / 2);
+          if (Math.abs(car.levelPos - home) > 0.25) { car.dir = home > car.levelPos ? 1 : -1; return home; }
+        }
+        car.dir = 0; return null;
+      }
+
+      const stops = Array.from(stopSet).sort((a, b) => a - b);
+      const pos = car.levelPos;
+      const aboveStops = stops.filter(s => s >= pos - 0.05);
+      const belowStops = stops.filter(s => s <= pos + 0.05);
+
+      if (algo === 'SCAN') {
+        if (car.dir >= 0) {
+          if (aboveStops.length > 0) { car.dir = 1; return aboveStops[0]; }
+          if (pos < this.totalFloors - 1 - 0.05 && car.dir === 1) return this.totalFloors - 1;
+          car.dir = -1; return belowStops.length > 0 ? belowStops[belowStops.length - 1] : stops[0];
+        } else {
+          if (belowStops.length > 0) { car.dir = -1; return belowStops[belowStops.length - 1]; }
+          if (pos > 0.05) return 0;
+          car.dir = 1; return aboveStops.length > 0 ? aboveStops[0] : stops[stops.length - 1];
+        }
+      }
+
+      if (car.dir > 0) {
+        if (aboveStops.length > 0) return aboveStops[0];
+        car.dir = -1; return belowStops[belowStops.length - 1];
+      } else if (car.dir < 0) {
+        if (belowStops.length > 0) return belowStops[belowStops.length - 1];
+        car.dir = 1; return aboveStops[0];
+      } else {
+        let best = stops[0], bestD = Infinity;
+        for (const s of stops) { const d = Math.abs(s - pos); if (d < bestD) { bestD = d; best = s; } }
+        car.dir = best > pos ? 1 : best < pos ? -1 : 0;
+        return best;
+      }
+    }
+
+    handleStopArrival(car, floorLvl) {
+      const remaining = []; let exited = 0;
+      for (const p of car.passengers) {
+        if (p.to === floorLvl) {
+          p.arriveTime = this.time; this.completed.push(p); exited++;
+          if (!this.headless) this.recentExits.push({ carId: car.id, lvl: floorLvl, age: 0, dirX: this.rng() < 0.5 ? -1 : 1 });
+        } else remaining.push(p);
+      }
+      car.passengers = remaining;
+
+      let boarded = 0; const stillWaiting = [];
+      for (const p of this.waiting) {
+        const dcsFreeMatch = this.config.algorithm === 'DCS' && (car.dir === 0 || car.dir === p.dir) && (car.stops.has(p.to) || car.passengers.length === 0);
+        const canTake = p.from === floorLvl && car.passengers.length < this.config.capacity &&
+          (p.assignedCar === car.id || dcsFreeMatch || (this.config.algorithm !== 'DCS' && (car.dir === 0 || car.dir === p.dir)));
+        if (canTake) {
+          p.boardTime = this.time;
+          if (p.assignedCar !== null && p.assignedCar !== car.id) {
+            const oldCar = this.elevators[p.assignedCar];
+            if (oldCar) oldCar.assignedCalls.delete(p.id);
+          }
+          p.assignedCar = car.id; car.assignedCalls.delete(p.id);
+          car.passengers.push(p); car.stops.add(p.to); boarded++;
+        } else stillWaiting.push(p);
+      }
+      this.waiting = stillWaiting;
+      if (exited > 0 || boarded > 0) {
+        this.addLog(T().logStop(car.name, this.formatFloor(floorLvl), exited, boarded, car.passengers.length, this.config.capacity));
+      }
+      if (car.dir === 0 && car.passengers.length > 0) car.dir = car.passengers[0].to > floorLvl ? 1 : -1;
+      const dwellScale = this.config.algorithm === 'EXAONE_AI' ? (this.config.aiPolicy.doorDwellScale || 0.9) : 1.0;
+      return Math.max(0.9, (1.1 + (exited + boarded) * 0.35) * dwellScale);
+    }
+
+    step(dt) {
+      this.time += dt;
+      this.spawnAccum += dt * (this.config.arrivalRatePerMin / 60);
+      while (this.spawnAccum >= 1) {
+        this.spawnAccum -= 1;
+        const { from, to } = this.sampleOriginDest();
+        this.spawnPassenger(from, to);
+      }
+      if (Math.floor(this.time / 2) !== Math.floor((this.time - dt) / 2)) this.rebalanceWaitingCalls();
+
+      const maxSpeedFloors = this.config.maxSpeed / this.config.floorHeight;
+      const accelFloors = this.config.accel / this.config.floorHeight;
+
+      for (const car of this.elevators) {
+        if (car.state === 'IDLE') {
+          car.idleTimer += dt;
+          car.doorOpen = Math.max(0, car.doorOpen - dt * 2.5);
+          const next = this.chooseNextTarget(car);
+          if (next !== null) {
+            car.targetLevel = next; car.idleTimer = 0;
+            if (Math.abs(car.levelPos - next) < 0.04) { car.levelPos = next; car.state = 'OPENING'; car.stateTimer = 0.65; }
+            else car.state = 'MOVING';
+          }
+        } else if (car.state === 'MOVING') {
+          const next = this.chooseNextTarget(car);
+          if (next === null) { car.velocity = 0; car.state = 'IDLE'; continue; }
+          car.targetLevel = next;
+          const diff = car.targetLevel - car.levelPos, dist = Math.abs(diff), sign = diff >= 0 ? 1 : -1;
+          car.dir = sign;
+          const speed = Math.abs(car.velocity), stopDist = (speed * speed) / (2 * accelFloors);
+
+          if (dist <= 0.025 || (stopDist >= dist && speed <= accelFloors * dt * 1.6)) {
+            car.levelPos = car.targetLevel; car.velocity = 0;
+            const hasEx = car.passengers.some(p => p.to === car.targetLevel) ||
+              this.waiting.some(p => p.from === car.targetLevel && (p.assignedCar === car.id || car.passengers.length < this.config.capacity));
+            if (hasEx) { car.state = 'OPENING'; car.stateTimer = 0.65; }
+            else {
+              car.state = 'IDLE';
+              if (this.config.algorithm === 'SCAN') {
+                if (car.targetLevel >= this.totalFloors - 1) car.dir = -1;
+                else if (car.targetLevel <= 0) car.dir = 1;
+              }
+            }
+          } else {
+            const newSpeed = stopDist >= dist ? Math.max(0.25, speed - accelFloors * dt) : Math.min(maxSpeedFloors, speed + accelFloors * dt);
+            const stepFloors = Math.min(dist, newSpeed * dt);
+            car.levelPos += sign * stepFloors; car.velocity = sign * newSpeed;
+            const meters = stepFloors * this.config.floorHeight;
+            car.travelMeters += meters; this.totalTravelMeters += meters;
+            const loadKg = car.passengers.length * 70;
+            const wh = meters * 0.42 * (sign > 0 ? (1.0 + loadKg / 1200) : (0.55 + loadKg / 2600));
+            car.energyWh += wh; this.totalEnergyWh += wh;
+          }
+        } else if (car.state === 'OPENING') {
+          car.stateTimer -= dt; car.doorOpen = clamp(1 - car.stateTimer / 0.65, 0, 1);
+          if (car.stateTimer <= 0) { car.doorOpen = 1; car.stateTimer = this.handleStopArrival(car, Math.round(car.levelPos)); car.state = 'DWELL'; }
+        } else if (car.state === 'DWELL') {
+          car.stateTimer -= dt;
+          if (car.passengers.length < this.config.capacity) {
+            const lvl = Math.round(car.levelPos);
+            for (let i = this.waiting.length - 1; i >= 0; i--) {
+              const p = this.waiting[i];
+              if (p.from === lvl && p.assignedCar === car.id && car.passengers.length < this.config.capacity) {
+                p.boardTime = this.time; car.assignedCalls.delete(p.id);
+                car.passengers.push(p); car.stops.add(p.to); this.waiting.splice(i, 1);
+              }
+            }
+          }
+          if (car.stateTimer <= 0) { car.state = 'CLOSING'; car.stateTimer = 0.6; }
+        } else if (car.state === 'CLOSING') {
+          car.stateTimer -= dt; car.doorOpen = clamp(car.stateTimer / 0.6, 0, 1);
+          if (car.stateTimer <= 0) { car.doorOpen = 0; car.state = 'IDLE'; }
+        }
+      }
+      if (!this.headless && this.recentExits.length > 0) {
+        for (let i = this.recentExits.length - 1; i >= 0; i--) {
+          this.recentExits[i].age += dt;
+          if (this.recentExits[i].age > 1.8) this.recentExits.splice(i, 1);
+        }
+      }
+    }
+
+    getMetrics() {
+      let waitSum = 0, waitCount = 0, maxWait = 0, rideSum = 0, rideCount = 0;
+      for (const p of this.completed) {
+        const w = p.boardTime - p.spawnTime, r = p.arriveTime - p.boardTime;
+        waitSum += w; waitCount++; if (w > maxWait) maxWait = w; rideSum += r; rideCount++;
+      }
+      for (const car of this.elevators) {
+        for (const p of car.passengers) { const w = p.boardTime - p.spawnTime; waitSum += w; waitCount++; if (w > maxWait) maxWait = w; }
+      }
+      for (const p of this.waiting) { const w = this.time - p.spawnTime; waitSum += w; waitCount++; if (w > maxWait) maxWait = w; }
+      return {
+        avgWait: waitCount > 0 ? waitSum / waitCount : 0, maxWait,
+        avgRide: rideCount > 0 ? rideSum / rideCount : 0,
+        served: this.completed.length, waiting: this.waiting.length,
+        totalEnergyWh: this.totalEnergyWh,
+        energyPerPax: this.completed.length > 0 ? this.totalEnergyWh / this.completed.length : 0
+      };
+    }
+  }
+
+  function runHeadlessBenchmark(baseConfig, algo, aiPolicy, durationSec = 180, seed = 202611) {
+    const sim = new ElevatorSimulation({ ...baseConfig, algorithm: algo, aiPolicy: aiPolicy ? { ...aiPolicy } : { ...baseConfig.aiPolicy } }, seed);
+    sim.headless = true;
+    const dt = 0.1, steps = Math.round(durationSec / dt);
+    for (let i = 0; i < steps; i++) sim.step(dt);
+    return sim.getMetrics();
+  }
+
+  const Mat4 = {
+    identity() { const m = new Float32Array(16); m[0] = m[5] = m[10] = m[15] = 1; return m; },
+    perspective(fovy, aspect, near, far) {
+      const f = 1 / Math.tan(fovy / 2), nf = 1 / (near - far), m = new Float32Array(16);
+      m[0] = f / aspect; m[5] = f; m[10] = (far + near) * nf; m[11] = -1; m[14] = (2 * far * near) * nf;
+      return m;
+    },
+    lookAt(eye, target, up) {
+      let zx = eye[0]-target[0], zy = eye[1]-target[1], zz = eye[2]-target[2];
+      let len = Math.hypot(zx, zy, zz) || 1; zx /= len; zy /= len; zz /= len;
+      let xx = up[1]*zz - up[2]*zy, xy = up[2]*zx - up[0]*zz, xz = up[0]*zy - up[1]*zx;
+      len = Math.hypot(xx, xy, xz) || 1; xx /= len; xy /= len; xz /= len;
+      const yx = zy*xz - zz*xy, yy = zz*xx - zx*xz, yz = zx*xy - zy*xx;
+      const m = new Float32Array(16);
+      m[0]=xx; m[1]=yx; m[2]=zx; m[4]=xy; m[5]=yy; m[6]=zy; m[8]=xz; m[9]=yz; m[10]=zz;
+      m[12]=-(xx*eye[0]+xy*eye[1]+xz*eye[2]); m[13]=-(yx*eye[0]+yy*eye[1]+yz*eye[2]); m[14]=-(zx*eye[0]+zy*eye[1]+zz*eye[2]); m[15]=1;
+      return m;
+    },
+    multiply(a, b) {
+      const out = new Float32Array(16);
+      for (let i = 0; i < 4; i++) {
+        const b0=b[i*4], b1=b[i*4+1], b2=b[i*4+2], b3=b[i*4+3];
+        out[i*4]   = a[0]*b0+a[4]*b1+a[8]*b2 +a[12]*b3;
+        out[i*4+1] = a[1]*b0+a[5]*b1+a[9]*b2 +a[13]*b3;
+        out[i*4+2] = a[2]*b0+a[6]*b1+a[10]*b2+a[14]*b3;
+        out[i*4+3] = a[3]*b0+a[7]*b1+a[11]*b2+a[15]*b3;
+      }
+      return out;
+    },
+    trs(tx, ty, tz, sx, sy, sz) { const m = new Float32Array(16); m[0]=sx; m[5]=sy; m[10]=sz; m[15]=1; m[12]=tx; m[13]=ty; m[14]=tz; return m; },
+    project(vp, x, y, z, w, h) {
+      const cx=vp[0]*x+vp[4]*y+vp[8]*z+vp[12], cy=vp[1]*x+vp[5]*y+vp[9]*z+vp[13], cz=vp[2]*x+vp[6]*y+vp[10]*z+vp[14], cw=vp[3]*x+vp[7]*y+vp[11]*z+vp[15];
+      if (cw <= 0.01) return null;
+      return { x: (cx/cw*0.5+0.5)*w, y: (1-(cy/cw*0.5+0.5))*h, z: cz/cw, w: cw };
+    }
+  };
+
+  class Scene3D {
+    constructor(glCanvas, hudCanvas) {
+      this.glCanvas = glCanvas; this.hudCanvas = hudCanvas;
+      this.hudCtx = hudCanvas.getContext('2d');
+      this.gl = glCanvas.getContext('webgl', { antialias: true, alpha: false, preserveDrawingBuffer: true });
+      this.isWebGL = !!this.gl;
+      this.cam = { yaw: 0.44, pitch: 0.22, dist: 76, targetX: 0, targetY: 22, targetZ: 0, autoRotate: false };
+      this.camTarget = { ...this.cam };
+      this.palette = this.readThemePalette();
+      if (this.isWebGL) this.initGL();
+      this.bindCameraControls();
+    }
+
+    readThemePalette() {
+      const isLight = document.documentElement.classList.contains('light');
+      const cs = getComputedStyle(document.documentElement);
+      const gv = (n, fb) => (cs.getPropertyValue(n) || '').trim() || fb;
+      return {
+        isLight,
+        skyBg: isLight ? [0.91, 0.94, 0.97, 1] : [0.06, 0.08, 0.11, 1],
+        ground: isLight ? [0.80, 0.84, 0.88] : [0.13, 0.16, 0.20],
+        earthTop: isLight ? [0.56, 0.48, 0.40] : [0.22, 0.18, 0.15],
+        earthDeep: isLight ? [0.40, 0.35, 0.31] : [0.15, 0.13, 0.12],
+        slabAbove: isLight ? [0.88, 0.90, 0.93] : [0.24, 0.28, 0.34],
+        slabLobby: isLight ? [0.95, 0.93, 0.88] : [0.34, 0.36, 0.40],
+        slabBase: isLight ? [0.70, 0.73, 0.77] : [0.19, 0.22, 0.27],
+        column: isLight ? [0.68, 0.72, 0.77] : [0.30, 0.35, 0.42],
+        backWall: isLight ? [0.76, 0.81, 0.87] : [0.16, 0.20, 0.26],
+        glassTint: isLight ? [0.50, 0.72, 0.88, 0.16] : [0.32, 0.62, 0.82, 0.15],
+        shaftFrame: isLight ? [0.42, 0.48, 0.56] : [0.42, 0.50, 0.60],
+        carShell: isLight ? [0.26, 0.31, 0.38] : [0.74, 0.79, 0.85],
+        carDoor: isLight ? [0.42, 0.49, 0.58] : [0.52, 0.58, 0.66],
+        carInterior: isLight ? [0.98, 0.95, 0.85] : [0.95, 0.90, 0.74],
+        hudText: gv('--fg', isLight ? '#0f172a' : '#edf2f7'),
+        hudMuted: gv('--muted', isLight ? '#475569' : '#8b9bb0'),
+        hudBorder: gv('--border', isLight ? '#cbd5e1' : '#243041'),
+        hudPrimary: gv('--primary', '#2563eb')
+      };
+    }
+
+    initGL() {
+      const gl = this.gl;
+      const vs = `attribute vec3 aPos; attribute vec3 aNorm; uniform mat4 uMVP; uniform vec3 uScale; varying vec3 vNorm;
+        void main() { gl_Position = uMVP * vec4(aPos, 1.0); vNorm = normalize(aNorm / max(uScale, vec3(0.0001))); }`;
+      const fs = `precision mediump float; varying vec3 vNorm; uniform vec4 uColor; uniform float uEmissive; uniform float uIsLight;
+        void main() {
+          vec3 n = normalize(vNorm);
+          float dk = max(dot(n, normalize(vec3(0.55, 0.85, 0.65))), 0.0);
+          float df = max(dot(n, normalize(vec3(-0.6, 0.35, -0.5))), 0.0);
+          float hemi = n.y * 0.5 + 0.5;
+          vec3 light = vec3(mix(0.36, 0.50, uIsLight)) * mix(vec3(0.78, 0.82, 0.92), vec3(1.0, 0.99, 0.96), hemi)
+                     + vec3(0.62, 0.60, 0.56) * dk + vec3(0.18, 0.24, 0.32) * df;
+          gl_FragColor = vec4(uColor.rgb * mix(light, vec3(1.0), uEmissive), uColor.a);
+        }`;
+      const cmp = (t, s) => { const sh = gl.createShader(t); gl.shaderSource(sh, s); gl.compileShader(sh); return sh; };
+      const p = gl.createProgram();
+      gl.attachShader(p, cmp(gl.VERTEX_SHADER, vs)); gl.attachShader(p, cmp(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(p);
+      this.prog = p;
+      this.loc = {
+        aPos: gl.getAttribLocation(p, 'aPos'), aNorm: gl.getAttribLocation(p, 'aNorm'),
+        uMVP: gl.getUniformLocation(p, 'uMVP'), uScale: gl.getUniformLocation(p, 'uScale'),
+        uColor: gl.getUniformLocation(p, 'uColor'), uEmissive: gl.getUniformLocation(p, 'uEmissive'), uIsLight: gl.getUniformLocation(p, 'uIsLight')
+      };
+      const faces = [
+        [[-0.5,-0.5, 0.5],[ 0.5,-0.5, 0.5],[ 0.5, 0.5, 0.5],[-0.5, 0.5, 0.5],[0,0,1]],
+        [[ 0.5,-0.5,-0.5],[-0.5,-0.5,-0.5],[-0.5, 0.5,-0.5],[ 0.5, 0.5,-0.5],[0,0,-1]],
+        [[-0.5, 0.5, 0.5],[ 0.5, 0.5, 0.5],[ 0.5, 0.5,-0.5],[-0.5, 0.5,-0.5],[0,1,0]],
+        [[-0.5,-0.5,-0.5],[ 0.5,-0.5,-0.5],[ 0.5,-0.5, 0.5],[-0.5,-0.5, 0.5],[0,-1,0]],
+        [[ 0.5,-0.5, 0.5],[ 0.5,-0.5,-0.5],[ 0.5, 0.5,-0.5],[ 0.5, 0.5, 0.5],[1,0,0]],
+        [[-0.5,-0.5,-0.5],[-0.5,-0.5, 0.5],[-0.5, 0.5, 0.5],[-0.5, 0.5,-0.5],[-1,0,0]]
+      ];
+      const pos = [], norm = [];
+      for (const f of faces) for (const k of [0,1,2,0,2,3]) { pos.push(...f[k]); norm.push(...f[4]); }
+      this.cubePosBuf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, this.cubePosBuf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(pos), gl.STATIC_DRAW);
+      this.cubeNormBuf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, this.cubeNormBuf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(norm), gl.STATIC_DRAW);
+    }
+
+    bindCameraControls() {
+      const el = this.hudCanvas;
+      let dragging = false, mode = 'orbit', lastX = 0, lastY = 0;
+      el.addEventListener('contextmenu', e => e.preventDefault());
+      el.addEventListener('pointerdown', e => {
+        dragging = true; mode = (e.button === 2 || e.shiftKey) ? 'pan' : 'orbit';
+        lastX = e.clientX; lastY = e.clientY;
+        this.camTarget.autoRotate = false; this.cam.autoRotate = false;
+        document.getElementById('btn-autorotate')?.setAttribute('data-active', 'false');
+        el.setPointerCapture(e.pointerId);
+      });
+      el.addEventListener('pointermove', e => {
+        if (!dragging) return;
+        const dx = e.clientX - lastX, dy = e.clientY - lastY; lastX = e.clientX; lastY = e.clientY;
+        if (mode === 'orbit') {
+          this.camTarget.yaw -= dx * 0.007; this.camTarget.pitch = clamp(this.camTarget.pitch + dy * 0.006, -0.55, 1.25);
+        } else {
+          const s = this.camTarget.dist * 0.0016;
+          this.camTarget.targetY = clamp(this.camTarget.targetY + dy * s, -40, 180);
+          this.camTarget.targetX = clamp(this.camTarget.targetX - dx * s * Math.cos(this.camTarget.yaw), -35, 35);
+        }
+      });
+      const stop = () => { dragging = false; };
+      el.addEventListener('pointerup', stop); el.addEventListener('pointercancel', stop);
+      el.addEventListener('wheel', e => { e.preventDefault(); this.camTarget.dist = clamp(this.camTarget.dist * (1 + Math.sign(e.deltaY) * 0.1), 16, 260); }, { passive: false });
+    }
+
+    fitPreset(preset, sim) {
+      const aboveH = sim.config.aboveFloors * sim.config.floorHeight;
+      const baseH = sim.config.basementFloors * sim.config.floorHeight;
+      const totalH = aboveH + baseH, midY = (aboveH - baseH) * 0.5, bankW = sim.config.elevatorCount * 3.2;
+      if (preset === 'overview') this.camTarget = { ...this.camTarget, yaw: 0.44, pitch: 0.20, targetX: 0, targetY: midY + 1.5, targetZ: 0, dist: Math.max(46, totalH * 1.62, bankW * 2.3) };
+      else if (preset === 'lobby') this.camTarget = { ...this.camTarget, yaw: 0.28, pitch: 0.14, targetX: 0, targetY: sim.config.floorHeight * 1.1, targetZ: 1.5, dist: Math.max(26, bankW * 1.65) };
+      else if (preset === 'basement') this.camTarget = { ...this.camTarget, yaw: 0.36, pitch: 0.18, targetX: 0, targetY: baseH > 0 ? -baseH * 0.5 : 0, targetZ: 1.0, dist: Math.max(28, baseH * 2.3 + 18, bankW * 1.7) };
+      else if (preset === 'front') this.camTarget = { ...this.camTarget, yaw: 0.0, pitch: 0.04, targetX: 0, targetY: midY + 1.5, targetZ: 0, dist: Math.max(48, totalH * 1.66, bankW * 2.4) };
+    }
+
+    resize() {
+      const rect = this.glCanvas.parentElement.getBoundingClientRect(), dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const w = Math.max(200, Math.floor(rect.width)), h = Math.max(200, Math.floor(rect.height));
+      if (this.glCanvas.width !== Math.floor(w * dpr) || this.glCanvas.height !== Math.floor(h * dpr)) {
+        this.glCanvas.width = Math.floor(w * dpr); this.glCanvas.height = Math.floor(h * dpr);
+        this.hudCanvas.width = Math.floor(w * dpr); this.hudCanvas.height = Math.floor(h * dpr);
+      }
+      return { w, h, dpr };
+    }
+
+    drawBox(vp, cx, cy, cz, sx, sy, sz, rgba, emissive = 0) {
+      const gl = this.gl;
+      gl.uniformMatrix4fv(this.loc.uMVP, false, Mat4.multiply(vp, Mat4.trs(cx, cy, cz, sx, sy, sz)));
+      gl.uniform3f(this.loc.uScale, sx, sy, sz);
+      gl.uniform4f(this.loc.uColor, rgba[0], rgba[1], rgba[2], rgba.length > 3 ? rgba[3] : 1.0);
+      gl.uniform1f(this.loc.uEmissive, emissive);
+      gl.drawArrays(gl.TRIANGLES, 0, 36);
+    }
+
+    render(sim, realDt) {
+      const { w, h, dpr } = this.resize(), pal = this.palette;
+      if (this.cam.autoRotate) this.camTarget.yaw += realDt * 0.25;
+      const k = 1 - Math.exp(-realDt * 8.5);
+      for (const prop of ['yaw','pitch','dist','targetX','targetY','targetZ']) this.cam[prop] = lerp(this.cam[prop], this.camTarget[prop], k);
+      const cp = Math.cos(this.cam.pitch);
+      const eye = [
+        this.cam.targetX + Math.sin(this.cam.yaw) * cp * this.cam.dist,
+        this.cam.targetY + Math.sin(this.cam.pitch) * this.cam.dist,
+        this.cam.targetZ + Math.cos(this.cam.yaw) * cp * this.cam.dist
+      ];
+      const vp = Mat4.multiply(Mat4.perspective((44 * Math.PI)/180, w/h, 0.5, 600), Mat4.lookAt(eye, [this.cam.targetX, this.cam.targetY, this.cam.targetZ], [0,1,0]));
+
+      const fh = sim.config.floorHeight, aboveN = sim.config.aboveFloors, baseN = sim.config.basementFloors;
+      const aboveH = aboveN * fh, baseH = baseN * fh, nCars = sim.elevators.length;
+      const shaftPitch = 3.2, bankW = nCars * shaftPitch, bldgW = Math.max(18, bankW + 9.0), bldgD = 11.5, shaftZ = 1.4;
+      const carX = i => (i - (nCars - 1) / 2) * shaftPitch;
+
+      if (this.isWebGL) {
+        const gl = this.gl;
+        gl.viewport(0, 0, this.glCanvas.width, this.glCanvas.height);
+        gl.clearColor(pal.skyBg[0], pal.skyBg[1], pal.skyBg[2], 1);
+        gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+        gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.disable(gl.BLEND);
+        gl.useProgram(this.prog);
+        gl.bindBuffer(gl.ARRAY_BUFFER, this.cubePosBuf); gl.enableVertexAttribArray(this.loc.aPos); gl.vertexAttribPointer(this.loc.aPos, 3, gl.FLOAT, false, 0, 0);
+        gl.bindBuffer(gl.ARRAY_BUFFER, this.cubeNormBuf); gl.enableVertexAttribArray(this.loc.aNorm); gl.vertexAttribPointer(this.loc.aNorm, 3, gl.FLOAT, false, 0, 0);
+        gl.uniform1f(this.loc.uIsLight, pal.isLight ? 1.0 : 0.0);
+
+        const plazaW = bldgW + 28;
+        this.drawBox(vp, 0, -0.25, -bldgD*0.5 - 7.5, plazaW, 0.5, 15, pal.ground, 0);
+        this.drawBox(vp, -(bldgW*0.5 + 7.2), -0.25, 2.5, 14.4, 0.5, 30, pal.ground, 0);
+        this.drawBox(vp,  (bldgW*0.5 + 7.2), -0.25, 2.5, 14.4, 0.5, 30, pal.ground, 0);
+        if (baseN === 0) this.drawBox(vp, 0, -0.25, bldgD*0.5 + 5.0, bldgW + 2, 0.5, 12, pal.ground, 0);
+
+        if (baseN > 0) {
+          const pitDepth = baseH + 1.8;
+          this.drawBox(vp, 0, -pitDepth - 0.5, -1.0, bldgW + 10, 1.0, bldgD + 8, pal.earthDeep, 0);
+          this.drawBox(vp, 0, -pitDepth*0.5, -bldgD*0.5 - 0.6, bldgW + 2, pitDepth, 0.8, pal.slabBase, 0);
+          const layers = Math.min(4, Math.max(2, baseN)), layerH = pitDepth / layers;
+          for (let l = 0; l < layers; l++) {
+            const t = l / Math.max(1, layers - 1);
+            const c = [lerp(pal.earthTop[0], pal.earthDeep[0], t), lerp(pal.earthTop[1], pal.earthDeep[1], t), lerp(pal.earthTop[2], pal.earthDeep[2], t)];
+            const ly = -(l + 0.5) * layerH;
+            this.drawBox(vp, -(bldgW*0.5 + 2.4), ly, -0.5, 4.4, layerH - 0.05, bldgD + 3, c, 0);
+            this.drawBox(vp,  (bldgW*0.5 + 2.4), ly, -0.5, 4.4, layerH - 0.05, bldgD + 3, c, 0);
+          }
+          this.drawBox(vp, -(bldgW*0.5 + 0.25), -pitDepth*0.5, -0.5, 0.5, pitDepth, bldgD + 1.5, pal.column, 0);
+          this.drawBox(vp,  (bldgW*0.5 + 0.25), -pitDepth*0.5, -0.5, 0.5, pitDepth, bldgD + 1.5, pal.column, 0);
+        }
+
+        for (let lvl = 0; lvl < sim.totalFloors; lvl++) {
+          const y = sim.levelToY(lvl), isLobby = lvl === sim.groundIdx, isBase = lvl < sim.groundIdx;
+          const slabCol = isLobby ? pal.slabLobby : isBase ? pal.slabBase : pal.slabAbove, st = isLobby ? 0.38 : 0.24;
+          this.drawBox(vp, 0, y - st*0.5, -2.5, bldgW, st, 5.4, slabCol, 0);
+          this.drawBox(vp, 0, y - st*0.5, 4.4, bldgW, st, 3.2, slabCol, isLobby ? 0.08 : 0);
+          const wingW = (bldgW - bankW) * 0.5;
+          if (wingW > 0.2) {
+            this.drawBox(vp, -(bankW*0.5 + wingW*0.5), y - st*0.5, shaftZ, wingW, st, 2.8, slabCol, 0);
+            this.drawBox(vp,  (bankW*0.5 + wingW*0.5), y - st*0.5, shaftZ, wingW, st, 2.8, slabCol, 0);
+          }
+          if (isLobby) this.drawBox(vp, 0, y + fh*0.85, 5.9, bldgW*0.72, 0.22, 1.5, [0.16, 0.58, 0.82], 0.15);
+        }
+
+        const machineH = Math.max(3.2, fh * 0.95);
+        this.drawBox(vp, 0, aboveH + 0.18, -0.2, bldgW + 0.6, 0.36, bldgD + 0.8, pal.column, 0);
+        this.drawBox(vp, 0, aboveH + 0.36 + machineH*0.5, shaftZ - 0.5, bankW + 2.2, machineH, 4.6, pal.slabBase, 0);
+        this.drawBox(vp, 0, aboveH + 0.36 + machineH + 0.12, shaftZ - 0.5, bankW + 2.6, 0.24, 5.0, pal.column, 0);
+
+        const fullH = aboveH + baseH, fullMidY = (aboveH - baseH) * 0.5;
+        this.drawBox(vp, 0, fullMidY, -5.1, bldgW, fullH, 0.35, pal.backWall, 0);
+        for (const cx of [-bldgW*0.5 + 0.35, bldgW*0.5 - 0.35]) {
+          for (const cz of [-4.9, 5.7]) this.drawBox(vp, cx, fullMidY, cz, 0.55, fullH, 0.55, pal.column, 0);
+        }
+
+        const carW = 2.15, carD = 2.15, carH = Math.min(2.75, fh * 0.78);
+        const topPulleyY = aboveH + 0.36 + machineH*0.5, bottomPitY = -baseH - (baseN > 0 ? 1.5 : 0.4);
+
+        for (let i = 0; i < nCars; i++) {
+          const car = sim.elevators[i], cx = carX(i), cy = sim.levelToY(car.levelPos);
+          this.drawBox(vp, cx - 1.32, (topPulleyY + bottomPitY)*0.5, shaftZ, 0.09, topPulleyY - bottomPitY, 0.09, pal.shaftFrame, 0);
+          this.drawBox(vp, cx + 1.32, (topPulleyY + bottomPitY)*0.5, shaftZ, 0.09, topPulleyY - bottomPitY, 0.09, pal.shaftFrame, 0);
+          const cableLen = Math.max(0.2, topPulleyY - (cy + carH));
+          this.drawBox(vp, cx - 0.25, cy + carH + cableLen*0.5, shaftZ, 0.045, cableLen, 0.045, [0.45, 0.50, 0.58], 0);
+          this.drawBox(vp, cx + 0.25, cy + carH + cableLen*0.5, shaftZ, 0.045, cableLen, 0.045, [0.45, 0.50, 0.58], 0);
+          const normPos = sim.totalFloors > 1 ? car.levelPos / (sim.totalFloors - 1) : 0;
+          this.drawBox(vp, cx, lerp(aboveH - carH, -baseH + 0.5, normPos) + carH*0.45, shaftZ - 1.25, 1.3, carH*0.72, 0.22, [0.36, 0.42, 0.50], 0);
+
+          let ledCol = [0.55, 0.62, 0.72];
+          if (car.state === 'OPENING' || car.state === 'DWELL' || car.state === 'CLOSING') ledCol = [0.96, 0.64, 0.10];
+          else if (car.dir > 0) ledCol = [0.08, 0.75, 0.52];
+          else if (car.dir < 0) ledCol = [0.06, 0.65, 0.92];
+
+          this.drawBox(vp, cx, cy + 0.1, shaftZ, carW, 0.2, carD, pal.carShell, 0);
+          this.drawBox(vp, cx, cy + carH - 0.1, shaftZ, carW, 0.2, carD, pal.carShell, 0);
+          this.drawBox(vp, cx, cy + carH*0.5, shaftZ - carD*0.5 + 0.08, carW, carH - 0.2, 0.14, pal.carShell, 0);
+          this.drawBox(vp, cx - carW*0.5 + 0.08, cy + carH*0.5, shaftZ, 0.14, carH - 0.2, carD - 0.16, pal.carShell, 0);
+          this.drawBox(vp, cx + carW*0.5 - 0.08, cy + carH*0.5, shaftZ, 0.14, carH - 0.2, carD - 0.16, pal.carShell, 0);
+          this.drawBox(vp, cx, cy + carH*0.5, shaftZ - carD*0.5 + 0.18, carW - 0.36, carH - 0.42, 0.06, pal.carInterior, 0.65);
+          this.drawBox(vp, cx, cy + carH + 0.05, shaftZ + carD*0.5, carW*0.92, 0.18, 0.14, ledCol, 0.85);
+          if (sim.config.algorithm === 'EXAONE_AI') this.drawBox(vp, cx, cy + 0.06, shaftZ + carD*0.52, carW*0.92, 0.10, 0.10, [0.95, 0.72, 0.18], 0.8);
+
+          const dHalf = (carW - 0.26) * 0.5, slide = car.doorOpen * (dHalf * 0.86), visW = Math.max(0.08, dHalf - slide * 0.35);
+          this.drawBox(vp, cx - dHalf*0.5 - slide*0.65, cy + carH*0.5, shaftZ + carD*0.5 - 0.06, visW, carH - 0.36, 0.08, pal.carDoor, 0.05);
+          this.drawBox(vp, cx + dHalf*0.5 + slide*0.65, cy + carH*0.5, shaftZ + carD*0.5 - 0.06, visW, carH - 0.36, 0.08, pal.carDoor, 0.05);
+
+          for (let pi = 0; pi < Math.min(car.passengers.length, 9); pi++) {
+            const px = cx + ((pi % 3) - 1) * 0.48, pz = shaftZ - 0.45 + Math.floor(pi / 3) * 0.44;
+            const pCol = car.passengers[pi].dir > 0 ? [0.12, 0.78, 0.56] : [0.15, 0.68, 0.95];
+            this.drawBox(vp, px, cy + 0.72, pz, 0.28, 0.95, 0.24, pCol, 0.2);
+            this.drawBox(vp, px, cy + 1.38, pz, 0.24, 0.26, 0.24, [0.95, 0.84, 0.74], 0.15);
+          }
+        }
+
+        const waitByFloor = new Map();
+        for (const p of sim.waiting) { if (!waitByFloor.has(p.from)) waitByFloor.set(p.from, []); waitByFloor.get(p.from).push(p); }
+        for (const [lvl, list] of waitByFloor.entries()) {
+          const y = sim.levelToY(lvl);
+          for (let idx = 0; idx < Math.min(list.length, 16); idx++) {
+            const p = list[idx], waitAge = sim.time - p.spawnTime;
+            const assignedX = (p.assignedCar !== null && p.assignedCar < nCars) ? carX(p.assignedCar) : 0;
+            const px = clamp(assignedX + ((idx % 4) - 1.5) * 0.52 + p.slotOffset * 0.2, -bldgW*0.46, bldgW*0.46);
+            const pz = 3.55 + Math.floor(idx / 4) * 0.52;
+            const bodyCol = waitAge > 28 ? [0.93, 0.27, 0.27] : (p.dir > 0 ? [0.10, 0.76, 0.52] : [0.09, 0.65, 0.92]);
+            this.drawBox(vp, px, y + 0.68, pz, 0.30, 1.0, 0.26, bodyCol, waitAge > 28 ? 0.35 : 0.15);
+            this.drawBox(vp, px, y + 1.36, pz, 0.26, 0.26, 0.26, [0.96, 0.85, 0.75], 0.1);
+          }
+        }
+
+        for (const ex of sim.recentExits) {
+          const y = sim.levelToY(ex.lvl), t = ex.age / 1.8;
+          this.drawBox(vp, carX(Math.min(ex.carId, nCars - 1)) + ex.dirX * (t * 2.4), y + 0.68, 3.2 + t * 2.2, 0.28, 0.95, 0.24, [0.96, 0.72, 0.22], 0.25);
+          this.drawBox(vp, carX(Math.min(ex.carId, nCars - 1)) + ex.dirX * (t * 2.4), y + 1.34, 3.2 + t * 2.2, 0.24, 0.24, 0.24, [0.96, 0.85, 0.75], 0.15);
+        }
+
+        gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
+        for (let i = 0; i < nCars; i++) this.drawBox(vp, carX(i), fullMidY, shaftZ + 1.32, 2.55, fullH, 0.05, pal.glassTint, 0.12);
+        if (aboveH > 0) {
+          this.drawBox(vp, -bldgW*0.5, aboveH*0.5, 0.4, 0.08, aboveH, bldgD, pal.glassTint, 0.08);
+          this.drawBox(vp,  bldgW*0.5, aboveH*0.5, 0.4, 0.08, aboveH, bldgD, pal.glassTint, 0.08);
+        }
+        gl.depthMask(true); gl.disable(gl.BLEND);
+      }
+
+      this.renderHUD(sim, vp, w, h, dpr, { fh, aboveH, bldgW, nCars, shaftZ, carX });
+    }
+
+    renderHUD(sim, vp, w, h, dpr, geo) {
+      const ctx = this.hudCtx, pal = this.palette;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, w, h);
+
+      if (!this.isWebGL) {
+        ctx.fillStyle = pal.isLight ? '#e8eff7' : '#0f141c'; ctx.fillRect(0, 0, w, h);
+        ctx.strokeStyle = pal.hudBorder;
+        for (let lvl = 0; lvl < sim.totalFloors; lvl++) {
+          const y = sim.levelToY(lvl);
+          const pL = Mat4.project(vp, -geo.bldgW*0.5, y, 4.5, w, h), pR = Mat4.project(vp, geo.bldgW*0.5, y, 4.5, w, h);
+          if (pL && pR) { ctx.beginPath(); ctx.moveTo(pL.x, pL.y); ctx.lineTo(pR.x, pR.y); ctx.stroke(); }
+        }
+        for (let i = 0; i < geo.nCars; i++) {
+          const car = sim.elevators[i], p = Mat4.project(vp, geo.carX(i), sim.levelToY(car.levelPos) + 1.2, geo.shaftZ, w, h);
+          if (p) { ctx.fillStyle = car.dir > 0 ? '#10b981' : car.dir < 0 ? '#0ea5e9' : '#f59e0b'; ctx.fillRect(p.x - 10, p.y - 14, 20, 28); }
+        }
+      }
+
+      const glL = Mat4.project(vp, -geo.bldgW*0.5 - 3.2, 0, 4.6, w, h), glR = Mat4.project(vp, geo.bldgW*0.5 + 3.2, 0, 4.6, w, h);
+      if (glL && glR) {
+        ctx.save(); ctx.strokeStyle = '#f59e0b'; ctx.lineWidth = 1.5; ctx.setLineDash([5, 4]);
+        ctx.beginPath(); ctx.moveTo(glL.x, glL.y); ctx.lineTo(glR.x, glR.y); ctx.stroke(); ctx.restore();
+      }
+
+      const waitByF = new Map();
+      for (const p of sim.waiting) {
+        const e = waitByF.get(p.from) || { up: 0, down: 0, maxWait: 0 };
+        if (p.dir > 0) e.up++; else e.down++;
+        e.maxWait = Math.max(e.maxWait, sim.time - p.spawnTime);
+        waitByF.set(p.from, e);
+      }
+
+      const labelStep = sim.totalFloors > 28 ? 3 : sim.totalFloors > 18 ? 2 : 1;
+      ctx.font = '600 12px ui-monospace, SFMono-Regular, Menlo, monospace'; ctx.textBaseline = 'middle';
+
+      for (let lvl = 0; lvl < sim.totalFloors; lvl++) {
+        const y = sim.levelToY(lvl) + geo.fh * 0.45;
+        if (lvl === 0 || lvl === sim.groundIdx || lvl === sim.totalFloors - 1 || (lvl % labelStep === 0)) {
+          const pt = Mat4.project(vp, -geo.bldgW*0.5 - 1.4, y, 4.4, w, h);
+          if (pt && pt.x > -40 && pt.x < w + 40 && pt.y > 16 && pt.y < h - 16) {
+            ctx.textAlign = 'right';
+            ctx.fillStyle = lvl === sim.groundIdx ? '#f59e0b' : lvl < sim.groundIdx ? '#94a3b8' : pal.hudText;
+            ctx.fillText(sim.formatFloor(lvl), pt.x, pt.y);
+          }
+        }
+        const wc = waitByF.get(lvl);
+        if (wc && (wc.up + wc.down > 0)) {
+          const ptR = Mat4.project(vp, geo.bldgW*0.5 + 1.1, y, 4.4, w, h);
+          if (ptR && ptR.x > 10 && ptR.x < w - 10 && ptR.y > 18 && ptR.y < h - 18) {
+            const text = `${wc.up > 0 ? '▲' + wc.up : ''}${wc.up > 0 && wc.down > 0 ? ' ' : ''}${wc.down > 0 ? '▼' + wc.down : ''}`;
+            const tw = ctx.measureText(text).width + 10;
+            ctx.fillStyle = wc.maxWait > 28 ? 'rgba(239,68,68,0.92)' : (pal.isLight ? 'rgba(255,255,255,0.92)' : 'rgba(15,23,42,0.88)');
+            ctx.strokeStyle = wc.maxWait > 28 ? '#ef4444' : pal.hudBorder; ctx.lineWidth = 1;
+            ctx.beginPath(); ctx.roundRect(ptR.x, ptR.y - 9, tw, 18, 4); ctx.fill(); ctx.stroke();
+            ctx.textAlign = 'left'; ctx.fillStyle = wc.maxWait > 28 ? '#ffffff' : pal.hudText;
+            ctx.fillText(text, ptR.x + 5, ptR.y);
+          }
+        }
+      }
+
+      const topY = geo.aboveH + Math.max(3.2, geo.fh * 0.95) + 1.5;
+      ctx.textAlign = 'center';
+      for (let i = 0; i < geo.nCars; i++) {
+        const car = sim.elevators[i], pt = Mat4.project(vp, geo.carX(i), topY, geo.shaftZ, w, h);
+        if (pt && pt.x > 15 && pt.x < w - 15 && pt.y > 36 && pt.y < h - 24) {
+          const lbl = `${car.name} ${sim.formatFloor(Math.round(car.levelPos))}${car.dir > 0 ? '▲' : car.dir < 0 ? '▼' : '·'}`;
+          const tw = ctx.measureText(lbl).width + 10;
+          ctx.fillStyle = pal.isLight ? 'rgba(255,255,255,0.88)' : 'rgba(15,23,42,0.85)';
+          ctx.strokeStyle = car.dir > 0 ? '#10b981' : car.dir < 0 ? '#0ea5e9' : pal.hudBorder; ctx.lineWidth = 1.2;
+          ctx.beginPath(); ctx.roundRect(pt.x - tw*0.5, pt.y - 10, tw, 20, 5); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = pal.hudText; ctx.fillText(lbl, pt.x, pt.y);
+        }
+      }
+    }
+  }
+
+  let sim = new ElevatorSimulation({
+    aboveFloors: 15, basementFloors: 3, floorHeight: 3.6, elevatorCount: 4,
+    maxSpeed: 3.6, capacity: 12, trafficPattern: 'morning', arrivalRatePerMin: 36,
+    algorithm: 'LOOK', aiPolicy: { ...DEFAULT_AI_POLICY }
+  }, 1024);
+
+  const scene = new Scene3D(document.getElementById('gl-canvas'), document.getElementById('hud-canvas'));
+  scene.fitPreset('overview', sim);
+
+  // Use /api/exaone automatically on HTTP/Vercel, fallback to direct URL on file://
+  if (location.protocol === 'file:') {
+    document.getElementById('exaone-url').value = 'https://api.exaone.ai/v1/chat/completions';
+  }
+
+  let isPlaying = true, simSpeed = 1.0, trendHistory = [], trendMarkers = [];
+  let lastTrendSample = -1, lastUIUpdate = 0, pendingPolicy = null, previousConfigSnapshot = null;
+  let lastOptResult = null;
+
+  function applyLanguage(lang) {
+    currentLang = lang;
+    document.documentElement.lang = lang;
+    const t = T();
+    document.title = t.title;
+    const setText = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+    setText('t-title', t.title);
+    setText('t-subtitle', t.subtitle);
+    setText('btn-play', isPlaying ? t.pause : t.resume);
+    setText('btn-reset', t.reset);
+    setText('btn-theme', document.documentElement.classList.contains('light') ? t.themeDark : t.themeLight);
+    setText('t-cam-overview', t.camOverview);
+    setText('t-cam-lobby', t.camLobby);
+    setText('t-cam-basement', t.camBasement);
+    setText('t-cam-front', t.camFront);
+    setText('btn-autorotate', t.camAuto);
+    setText('t-hint', t.hint);
+    setText('t-leg-up', t.legUp);
+    setText('t-leg-down', t.legDown);
+    setText('t-leg-doors', t.legDoors);
+    setText('t-leg-long', t.legLong);
+    setText('t-manual-lbl', t.manualLbl);
+    setText('btn-manual-call', t.dispatch);
+    setText('btn-burst-up', t.burstUp);
+    setText('btn-burst-down', t.burstDown);
+    setText('t-kpi-wait', t.kpiWait);
+    setText('t-kpi-max', t.kpiMax);
+    setText('t-kpi-ride', t.kpiRide);
+    setText('t-kpi-served', t.kpiServed);
+    setText('t-kpi-energy', t.kpiEnergy);
+    setText('t-trend-title', t.trendTitle);
+    setText('t-trend-note', t.trendNote);
+    setText('t-fleet-title', t.fleetTitle);
+    setText('t-tab-config', t.tabConfig);
+    setText('t-tab-exaone', t.tabExaone);
+    setText('t-tab-heatmap', t.tabHeatmap);
+    setText('t-sec-bldg', t.secBldg);
+    setText('t-lbl-above', t.lblAbove);
+    setText('t-lbl-base', t.lblBase);
+    setText('t-lbl-fh', t.lblFh);
+    setText('t-sec-fleet', t.secFleet);
+    setText('t-lbl-count', t.lblCount);
+    setText('t-lbl-speed', t.lblSpeed);
+    setText('t-lbl-cap', t.lblCap);
+    setText('t-sec-traffic', t.secTraffic);
+    setText('t-tr-m1', t.trM1); setText('t-tr-m2', t.trM2);
+    setText('t-tr-e1', t.trE1); setText('t-tr-e2', t.trE2);
+    setText('t-tr-l1', t.trL1); setText('t-tr-l2', t.trL2);
+    setText('t-tr-b1', t.trB1); setText('t-tr-b2', t.trB2);
+    setText('t-lbl-rate', t.lblRate);
+    setText('t-sec-algo', t.secAlgo);
+    setText('btn-run-benchmark', t.benchBtn);
+    setText('t-bench-title', t.benchTitle);
+    setText('btn-close-bench', t.close);
+    setText('t-ex-cfg', t.exCfg);
+    setText('t-ex-url', t.exUrl);
+    setText('t-ex-model', t.exModel);
+    setText('t-ex-effort', t.exEffort);
+    setText('t-ex-key', t.exKey);
+    document.getElementById('exaone-key').placeholder = t.exKeyPh;
+    setText('btn-exaone-optimize', t.exBtnApi);
+    setText('btn-local-optimize', t.exBtnLocal);
+    setText('t-ex-res', t.exRes);
+    if (!lastOptResult) {
+      setText('exaone-status-pill', t.exIdle);
+      setText('exaone-source-badge', t.exNotRun);
+      setText('exaone-summary', t.exDefaultSummary);
+    } else {
+      displayOptimizationResult(lastOptResult);
+    }
+    setText('t-ab-wait', t.abWait);
+    setText('t-ab-max', t.abMax);
+    setText('t-ab-energy', t.abEnergy);
+    setText('btn-apply-policy', t.applyPolicy);
+    setText('btn-revert-policy', t.revertPolicy);
+    setText('t-ex-details', t.exDetails);
+    setText('t-ex-guide', t.exGuide);
+    setText('t-sec-heat', t.secHeat);
+    setText('t-heat-sub', t.heatSub);
+    setText('t-sec-log', t.secLog);
+    setText('btn-clear-log', t.clear);
+
+    // Update count selector options
+    const countSel = document.getElementById('call-count');
+    const prevC = countSel.value || '3';
+    countSel.innerHTML = '';
+    for (const n of [1, 3, 6, 10]) countSel.add(new Option(t.paxUnit(n), String(n)));
+    countSel.value = prevC;
+
+    document.querySelectorAll('.lang-btn').forEach(b => b.setAttribute('data-active', String(b.dataset.lang === lang)));
+    renderAlgorithmList();
+    updateHeaderBadges();
+    refreshTelemetryUI();
+  }
+
+  function renderAlgorithmList() {
+    const t = T(), container = document.getElementById('algo-list');
+    container.innerHTML = '';
+    for (const id of ALGO_IDS) {
+      const meta = t.algos[id];
+      const div = document.createElement('div');
+      div.className = 'algo-card';
+      div.dataset.selected = String(sim.config.algorithm === id);
+      div.innerHTML = `
+        <div class="row-between">
+          <span style="font-weight:650;">${meta.name}</span>
+          ${sim.config.algorithm === id ? `<span class="mono xs" style="color:var(--link);font-weight:650;">${t.activeTag}</span>` : ''}
+        </div>
+        <div class="muted" style="margin-top:2px;line-height:1.35;">${meta.desc}</div>
+      `;
+      div.addEventListener('click', () => {
+        if (sim.config.algorithm === id) return;
+        sim.config.algorithm = id;
+        trendMarkers.push({ t: sim.time, label: id });
+        sim.addLog(T().logAlgo(T().algos[id].name));
+        renderAlgorithmList(); updateHeaderBadges();
+      });
+      container.appendChild(div);
+    }
+  }
+
+  function populateFloorSelects() {
+    const selFrom = document.getElementById('call-from'), selTo = document.getElementById('call-to');
+    const prevF = selFrom.value, prevT = selTo.value;
+    selFrom.innerHTML = ''; selTo.innerHTML = '';
+    for (let lvl = sim.totalFloors - 1; lvl >= 0; lvl--) {
+      const label = sim.formatFloor(lvl);
+      selFrom.add(new Option(label, String(lvl)));
+      selTo.add(new Option(label, String(lvl)));
+    }
+    selFrom.value = (prevF && Number(prevF) < sim.totalFloors) ? prevF : String(sim.groundIdx);
+    selTo.value = (prevT && Number(prevT) < sim.totalFloors && prevT !== selFrom.value) ? prevT : String(sim.totalFloors - 1);
+  }
+
+  function updateHeaderBadges() {
+    const t = T();
+    const aboveH = (sim.config.aboveFloors * sim.config.floorHeight).toFixed(1);
+    const baseH = (sim.config.basementFloors * sim.config.floorHeight).toFixed(1);
+    const totalH = ((sim.config.aboveFloors + sim.config.basementFloors) * sim.config.floorHeight).toFixed(1);
+    document.getElementById('badge-building').textContent = t.badgeBldg(sim.config.aboveFloors, aboveH, sim.config.basementFloors, baseH);
+    document.getElementById('badge-algo').textContent = t.badgeAlgo(sim.config.algorithm);
+    document.getElementById('val-above').textContent = t.valAbove(sim.config.aboveFloors, aboveH);
+    document.getElementById('val-basement').textContent = t.valBase(sim.config.basementFloors, baseH);
+    document.getElementById('val-floor-h').textContent = `${sim.config.floorHeight.toFixed(1)}m`;
+    document.getElementById('total-height-label').textContent = t.totalH(totalH);
+    document.getElementById('val-elev-count').textContent = t.valCount(sim.config.elevatorCount);
+    document.getElementById('val-speed').textContent = `${sim.config.maxSpeed.toFixed(1)} m/s`;
+    document.getElementById('val-cap').textContent = t.paxUnit(sim.config.capacity);
+    document.getElementById('val-rate').textContent = t.valRate(sim.config.arrivalRatePerMin);
+    document.getElementById('fleet-summary').textContent = t.fleetActive(sim.config.elevatorCount);
+  }
+
+  function updateTrafficButtons() {
+    document.querySelectorAll('.traffic-btn').forEach(btn => {
+      btn.setAttribute('data-active', String(btn.dataset.traffic === sim.config.trafficPattern));
+    });
+  }
+
+  function rebuildBuilding(refitCam = true) {
+    sim.reset(Math.floor(Math.random() * 100000));
+    trendHistory = []; trendMarkers = []; lastTrendSample = -1;
+    populateFloorSelects(); updateHeaderBadges();
+    if (refitCam) scene.fitPreset('overview', sim);
+    for (let i = 0; i < Math.min(8, sim.config.elevatorCount * 2); i++) {
+      const { from, to } = sim.sampleOriginDest();
+      sim.spawnPassenger(from, to);
+    }
+  }
+
+  function drawTrendChart() {
+    const canvas = document.getElementById('trend-canvas'), rect = canvas.getBoundingClientRect();
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const w = Math.max(100, Math.floor(rect.width)), h = Math.max(80, Math.floor(rect.height));
+    if (canvas.width !== Math.floor(w * dpr) || canvas.height !== Math.floor(h * dpr)) {
+      canvas.width = Math.floor(w * dpr); canvas.height = Math.floor(h * dpr);
+    }
+    const ctx = canvas.getContext('2d'), pal = scene.palette;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, w, h);
+
+    const padL = 32, padR = 8, padT = 10, padB = 18, pw = w - padL - padR, ph = h - padT - padB;
+    const maxVal = Math.max(20, ...trendHistory.map(p => p.avgWait)) * 1.12;
+    const minT = trendHistory.length > 0 ? trendHistory[0].t : 0, maxT = Math.max(minT + 10, sim.time);
+
+    ctx.strokeStyle = pal.hudBorder; ctx.lineWidth = 0.7;
+    ctx.font = '12px ui-monospace, SFMono-Regular, Menlo, monospace';
+    ctx.fillStyle = pal.hudMuted; ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+    for (let i = 0; i <= 2; i++) {
+      const y = padT + ph - (i / 2) * ph;
+      ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(w - padR, y); ctx.stroke();
+      ctx.fillText(`${Math.round((maxVal * i) / 2)}s`, padL - 4, y);
+    }
+    for (const m of trendMarkers) {
+      if (m.t < minT || m.t > maxT) continue;
+      const x = padL + ((m.t - minT) / (maxT - minT)) * pw;
+      ctx.save(); ctx.strokeStyle = '#f59e0b'; ctx.setLineDash([3, 3]); ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.moveTo(x, padT); ctx.lineTo(x, padT + ph); ctx.stroke(); ctx.restore();
+      ctx.fillStyle = '#f59e0b'; ctx.textAlign = 'left'; ctx.fillText(m.label, Math.min(x + 3, w - 58), padT + 7);
+    }
+    if (trendHistory.length < 2) return;
+    ctx.beginPath();
+    trendHistory.forEach((pt, idx) => {
+      const x = padL + ((pt.t - minT) / (maxT - minT)) * pw;
+      const y = padT + ph - (pt.avgWait / maxVal) * ph;
+      if (idx === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    });
+    ctx.strokeStyle = pal.hudPrimary; ctx.lineWidth = 2; ctx.stroke();
+    ctx.lineTo(padL + ((trendHistory[trendHistory.length - 1].t - minT) / (maxT - minT)) * pw, padT + ph);
+    ctx.lineTo(padL, padT + ph); ctx.closePath();
+    ctx.fillStyle = pal.isLight ? 'rgba(37,99,235,0.12)' : 'rgba(59,130,246,0.18)'; ctx.fill();
+  }
+
+  function refreshTelemetryUI() {
+    const t = T(), m = sim.getMetrics();
+    document.getElementById('sim-clock').textContent =
+      `${String(Math.floor(sim.time / 60)).padStart(2, '0')}:${(sim.time % 60).toFixed(1).padStart(4, '0')}`;
+    document.getElementById('kpi-avg-wait').textContent = `${m.avgWait.toFixed(1)}s`;
+    document.getElementById('kpi-max-wait').textContent = `${m.maxWait.toFixed(1)}s`;
+    document.getElementById('kpi-avg-ride').textContent = `${m.avgRide.toFixed(1)}s`;
+    document.getElementById('kpi-served').textContent = `${m.served} / ${m.waiting}`;
+    document.getElementById('kpi-energy').textContent = `${m.energyPerPax.toFixed(2)} Wh`;
+
+    document.getElementById('fleet-cards').innerHTML = sim.elevators.map(car => {
+      const arrow = car.dir > 0 ? '▲' : car.dir < 0 ? '▼' : '·';
+      const pct = Math.round((car.passengers.length / sim.config.capacity) * 100);
+      const stateStr = car.state === 'MOVING' ? (car.dir > 0 ? t.stateUp : t.stateDown) : car.state === 'IDLE' ? t.stateIdle : t.stateDoors;
+      const dotCol = car.state === 'MOVING' ? (car.dir > 0 ? '#10b981' : '#0ea5e9') : car.state === 'IDLE' ? '#94a3b8' : '#f59e0b';
+      return `
+        <div class="fleet-item">
+          <div class="row-between mono">
+            <span style="font-weight:650;display:flex;align-items:center;gap:5px;"><span style="width:7px;height:7px;border-radius:99px;background:${dotCol};display:inline-block;"></span>${car.name}</span>
+            <span>${sim.formatFloor(Math.round(car.levelPos))} ${arrow}</span>
+          </div>
+          <div class="row-between muted" style="margin-top:2px;">
+            <span>${stateStr}</span><span class="mono">${car.passengers.length}/${sim.config.capacity}</span>
+          </div>
+          <div class="progress-track"><div class="progress-fill" style="width:${pct}%;background:${dotCol};"></div></div>
+        </div>
+      `;
+    }).join('');
+
+    if (!document.getElementById('panel-heatmap').classList.contains('hidden')) {
+      const waitCounts = new Array(sim.totalFloors).fill(0);
+      for (const p of sim.waiting) waitCounts[p.from]++;
+      const maxDemand = Math.max(4, ...sim.floorDemandUp.map((u, i) => u + sim.floorDemandDown[i]));
+      const rows = [];
+      for (let lvl = sim.totalFloors - 1; lvl >= 0; lvl--) {
+        const totD = sim.floorDemandUp[lvl] + sim.floorDemandDown[lvl], wNow = waitCounts[lvl];
+        const pct = Math.min(100, Math.round((totD / maxDemand) * 100));
+        const isBase = lvl < sim.groundIdx, isLobby = lvl === sim.groundIdx;
+        rows.push(`
+          <div class="row-between mono">
+            <span style="width:36px;text-align:right;${isLobby ? 'font-weight:700;color:var(--link);' : isBase ? 'color:var(--muted);' : ''}">${sim.formatFloor(lvl)}</span>
+            <div style="flex:1;height:11px;border-radius:4px;background:var(--content);border:1px solid var(--border);overflow:hidden;">
+              <div style="height:100%;width:${pct}%;background:${wNow >= 4 ? '#ef4444' : isBase ? '#0ea5e9' : '#10b981'};"></div>
+            </div>
+            <span class="muted" style="width:76px;text-align:right;">${t.waitLbl(wNow, totD)}</span>
+          </div>
+        `);
+      }
+      document.getElementById('heatmap-list').innerHTML = rows.join('');
+      document.getElementById('event-log').innerHTML = sim.logs.slice(0, 35).map(l => {
+        const ts = `${String(Math.floor(l.t / 60)).padStart(2, '0')}:${(l.t % 60).toFixed(0).padStart(2, '0')}`;
+        return `<div style="padding:3px 0;border-bottom:1px solid color-mix(in srgb,var(--border) 50%,transparent);color:var(--muted);"><span style="color:var(--fg);">[${ts}]</span> ${l.msg}</div>`;
+      }).join('') || `<div class="muted">${t.noLogs}</div>`;
+    }
+  }
+
+  function buildExaonePromptPayload() {
+    const m = sim.getMetrics(), waitCounts = {}, topFloors = [];
+    for (const p of sim.waiting) { const f = sim.formatFloor(p.from); waitCounts[f] = (waitCounts[f] || 0) + 1; }
+    for (let lvl = 0; lvl < sim.totalFloors; lvl++) {
+      const tot = sim.floorDemandUp[lvl] + sim.floorDemandDown[lvl];
+      if (tot > 0) topFloors.push({ floor: sim.formatFloor(lvl), up: sim.floorDemandUp[lvl], down: sim.floorDemandDown[lvl] });
+    }
+    topFloors.sort((a, b) => (b.up + b.down) - (a.up + a.down));
+    const telemetry = {
+      building: {
+        aboveFloors: sim.config.aboveFloors, basementFloors: sim.config.basementFloors,
+        floorHeightMeters: sim.config.floorHeight,
+        totalVerticalMeters: Number(((sim.config.aboveFloors + sim.config.basementFloors) * sim.config.floorHeight).toFixed(1)),
+        elevatorCount: sim.config.elevatorCount, maxSpeedMs: sim.config.maxSpeed, capacityPerCar: sim.config.capacity
+      },
+      traffic: { pattern: sim.config.trafficPattern, arrivalRatePerMin: sim.config.arrivalRatePerMin, currentAlgorithm: sim.config.algorithm },
+      liveMetrics: {
+        avgWaitSec: Number(m.avgWait.toFixed(2)), maxWaitSec: Number(m.maxWait.toFixed(2)),
+        avgRideSec: Number(m.avgRide.toFixed(2)), servedPassengers: m.served,
+        waitingPassengers: m.waiting, energyPerPassengerWh: Number(m.energyPerPax.toFixed(2))
+      },
+      hotFloors: topFloors.slice(0, 6), currentWaitingByFloor: waitCounts
+    };
+    const model = document.getElementById('exaone-model').value || 'k-exaone_v2.5';
+    const effort = document.getElementById('exaone-effort').value || 'low';
+    const langInstruction = currentLang === 'ko' ? 'Korean (한국어)' : 'English';
+    const payload = {
+      model, max_tokens: 2048, temperature: 0.2,
+      messages: [
+        {
+          role: 'system',
+          content:
+            `You are an elevator group-control optimization AI. Analyze the building & telemetry JSON and return ONLY a strict JSON object with analysisSummary in ${langInstruction} and optimized dispatch weights:\n` +
+            '{"analysisSummary":"2-3 sentence diagnosis","policy":{"wDistance":0.5..2.5,"wDirectionPenalty":1.0..4.0,"wLoadFactor":0.8..3.5,"wStopPenalty":1.0..4.0,"wWaitUrgency":0.2..1.5,"wDestCluster":0.5..4.0,"expressSplitRatio":0.0 or 0.4..0.75,"doorDwellScale":0.75..1.0,"idleParkingRatios":[-0.5..0.9 x3],"rebalanceIdle":true}}'
+        },
+        { role: 'user', content: `Optimize elevator dispatch for this 3D simulation:\n${JSON.stringify(telemetry, null, 2)}` }
+      ]
+    };
+    if (model.startsWith('k-exaone')) payload.reasoning_effort = effort;
+    return payload;
+  }
+
+  function extractJsonFromText(text) {
+    if (!text) return null;
+    const cleaned = text.replace(/<thought>[\s\S]*?<\/thought>/gi, '').trim();
+    const fence = cleaned.match(/```(?:json)?\s*([\s\S]*?)```/i);
+    const cand = fence ? fence[1].trim() : cleaned;
+    const s = cand.indexOf('{'), e = cand.lastIndexOf('}');
+    if (s === -1 || e === -1 || e <= s) return null;
+    try { return JSON.parse(cand.slice(s, e + 1)); } catch { return null; }
+  }
+
+  function sanitizePolicy(raw) {
+    const p = raw || {};
+    const ratios = Array.isArray(p.idleParkingRatios) && p.idleParkingRatios.length > 0
+      ? p.idleParkingRatios.slice(0, 4).map(v => clamp(Number(v) || 0, -0.8, 0.9)) : [0.0, 0.35, 0.7];
+    return {
+      wDistance: clamp(Number(p.wDistance) || 1.0, 0.4, 3.0),
+      wDirectionPenalty: clamp(Number(p.wDirectionPenalty) || 2.2, 0.8, 4.5),
+      wLoadFactor: clamp(Number(p.wLoadFactor) || 1.8, 0.5, 4.0),
+      wStopPenalty: clamp(Number(p.wStopPenalty) || 2.4, 0.8, 4.5),
+      wWaitUrgency: clamp(Number(p.wWaitUrgency) || 0.5, 0.1, 2.0),
+      wDestCluster: clamp(Number(p.wDestCluster) || 2.2, 0.3, 4.5),
+      expressSplitRatio: clamp(Number(p.expressSplitRatio ?? 0.55), 0.0, 0.85),
+      doorDwellScale: clamp(Number(p.doorDwellScale) || 0.85, 0.72, 1.05),
+      idleParkingRatios: ratios, rebalanceIdle: p.rebalanceIdle !== false
+    };
+  }
+
+  function runLocalPolicySearch() {
+    const t = T(), pat = sim.config.trafficPattern;
+    const baseRatio = sim.config.basementFloors > 0 ? -0.5 : 0.0;
+    const candidates = [
+      { idx: 0, policy: { wDistance: 0.95, wDirectionPenalty: 2.6, wLoadFactor: 2.1, wStopPenalty: 3.1, wWaitUrgency: 0.65, wDestCluster: 3.2, expressSplitRatio: 0.55, doorDwellScale: 0.82, idleParkingRatios: [0.0, baseRatio, 0.12], rebalanceIdle: true } },
+      { idx: 1, policy: { wDistance: 1.05, wDirectionPenalty: 2.4, wLoadFactor: 2.0, wStopPenalty: 2.8, wWaitUrgency: 0.85, wDestCluster: 2.6, expressSplitRatio: 0.60, doorDwellScale: 0.82, idleParkingRatios: [0.78, 0.48, 0.0], rebalanceIdle: true } },
+      { idx: 2, policy: { wDistance: 1.15, wDirectionPenalty: 2.1, wLoadFactor: 1.9, wStopPenalty: 2.7, wWaitUrgency: 0.95, wDestCluster: 3.0, expressSplitRatio: 0.50, doorDwellScale: 0.84, idleParkingRatios: [0.0, 0.42, 0.72], rebalanceIdle: true } },
+      { idx: 3, policy: { wDistance: 1.35, wDirectionPenalty: 3.0, wLoadFactor: 1.6, wStopPenalty: 3.5, wWaitUrgency: 0.55, wDestCluster: 3.6, expressSplitRatio: 0.0, doorDwellScale: 0.85, idleParkingRatios: [0.0, 0.3, baseRatio], rebalanceIdle: false } }
+    ];
+    const seed = 772026;
+    const baselineAlgo = sim.config.algorithm === 'EXAONE_AI' ? 'LOOK' : sim.config.algorithm;
+    const baseMetrics = runHeadlessBenchmark(sim.config, baselineAlgo, null, 180, seed);
+    let best = null, bestObj = Infinity;
+    for (const c of candidates) {
+      const res = runHeadlessBenchmark(sim.config, 'EXAONE_AI', c.policy, 180, seed);
+      const obj = res.avgWait + res.maxWait * 0.18 + res.energyPerPax * 0.8;
+      if (obj < bestObj) { bestObj = obj; best = { ...c, metrics: res }; }
+    }
+    const patLabel = { morning: t.trM1, evening: t.trE1, lunch: t.trL1, balanced: t.trB1 }[pat] || pat;
+    return {
+      baselineAlgo, baseMetrics, bestPolicy: best.policy, bestMetrics: best.metrics,
+      summary: t.localSummary(sim.config.aboveFloors, sim.config.basementFloors, sim.config.elevatorCount, patLabel, t.stratNames[best.idx], baselineAlgo)
+    };
+  }
+
+  function displayOptimizationResult(res) {
+    lastOptResult = res;
+    pendingPolicy = res.policy;
+    const t = T();
+    document.getElementById('exaone-source-badge').textContent = res.sourceLabel;
+    document.getElementById('exaone-summary').textContent = res.summary;
+    document.getElementById('exaone-ab-wrap').classList.remove('hidden');
+
+    const fmtDelta = (before, after, unit) => {
+      const pct = before > 0.01 ? ((after - before) / before) * 100 : 0;
+      return `<div>${before.toFixed(1)}${unit} → ${after.toFixed(1)}${unit}</div>` +
+        `<div style="color:${pct <= 0 ? '#10b981' : '#f59e0b'};font-weight:650;">${pct <= 0 ? '' : '+'}${pct.toFixed(1)}%</div>`;
+    };
+    document.getElementById('ab-wait').innerHTML = fmtDelta(res.baseMetrics.avgWait, res.afterMetrics.avgWait, 's');
+    document.getElementById('ab-max').innerHTML = fmtDelta(res.baseMetrics.maxWait, res.afterMetrics.maxWait, 's');
+    document.getElementById('ab-energy').innerHTML = fmtDelta(res.baseMetrics.energyPerPax, res.afterMetrics.energyPerPax, 'Wh');
+
+    const parkLabels = res.policy.idleParkingRatios.map(r => {
+      const lvl = r < 0 ? clamp(Math.round(sim.groundIdx + r * sim.config.basementFloors), 0, sim.groundIdx)
+        : clamp(Math.round(sim.groundIdx + r * (sim.config.aboveFloors - 1)), 0, sim.totalFloors - 1);
+      return sim.formatFloor(lvl);
+    }).join(', ');
+    const splitLabel = (sim.config.elevatorCount >= 4 && res.policy.expressSplitRatio > 0.1)
+      ? sim.formatFloor(sim.groundIdx + Math.round(sim.config.aboveFloors * res.policy.expressSplitRatio))
+      : t.paramSplitOff;
+
+    document.getElementById('exaone-params-view').innerHTML = `
+      <div class="row-between"><span class="muted">${t.paramBaseline}</span><span>${res.baselineAlgo} → EXAONE_AI</span></div>
+      <div class="row-between"><span class="muted">${t.paramPark}</span><span>${parkLabels} (${res.policy.rebalanceIdle ? 'ON' : 'OFF'})</span></div>
+      <div class="row-between"><span class="muted">${t.paramSplit}</span><span>${splitLabel}</span></div>
+      <div class="row-between"><span class="muted">${t.paramCluster}</span><span>${res.policy.wDestCluster.toFixed(1)} / ${res.policy.wStopPenalty.toFixed(1)}</span></div>
+      <div class="row-between"><span class="muted">${t.paramDwell}</span><span>${Math.round(res.policy.doorDwellScale * 100)}%</span></div>
+    `;
+  }
+
+  async function runExaoneApiOptimization() {
+    const t = T(), statusPill = document.getElementById('exaone-status-pill');
+    const url = document.getElementById('exaone-url').value.trim();
+    const apiKey = document.getElementById('exaone-key').value.trim();
+    const payload = buildExaonePromptPayload();
+    document.getElementById('exaone-payload-preview').textContent = JSON.stringify(payload, null, 2);
+
+    const isProxy = url.startsWith('/api/');
+    if (!apiKey && !isProxy) {
+      statusPill.textContent = t.statusNoKey;
+      const local = runLocalPolicySearch();
+      displayOptimizationResult({
+        sourceLabel: t.srcNoKey, summary: local.summary,
+        baselineAlgo: local.baselineAlgo, baseMetrics: local.baseMetrics,
+        policy: local.bestPolicy, afterMetrics: local.bestMetrics
+      });
+      return;
+    }
+
+    statusPill.textContent = t.statusCalling;
+    const btn = document.getElementById('btn-exaone-optimize');
+    btn.disabled = true;
+    try {
+      const headers = { 'Content-Type': 'application/json' };
+      if (apiKey) headers['Authorization'] = `Bearer ${apiKey}`;
+      const resp = await fetch(url, { method: 'POST', headers, body: JSON.stringify(payload) });
+      if (!resp.ok) throw new Error(`HTTP ${resp.status} ${(await resp.text().catch(() => '')).slice(0, 120)}`);
+      const data = await resp.json();
+      const parsed = extractJsonFromText(data?.choices?.[0]?.message?.content || '');
+      if (!parsed || !parsed.policy) throw new Error('Could not parse policy JSON from EXAONE response.');
+
+      const policy = sanitizePolicy(parsed.policy), seed = 772026;
+      const baselineAlgo = sim.config.algorithm === 'EXAONE_AI' ? 'LOOK' : sim.config.algorithm;
+      const baseMetrics = runHeadlessBenchmark(sim.config, baselineAlgo, null, 180, seed);
+      const afterMetrics = runHeadlessBenchmark(sim.config, 'EXAONE_AI', policy, 180, seed);
+
+      statusPill.textContent = t.statusOk;
+      displayOptimizationResult({
+        sourceLabel: `EXAONE API (${payload.model})`,
+        summary: parsed.analysisSummary || local.summary,
+        baselineAlgo, baseMetrics, policy, afterMetrics
+      });
+      sim.addLog(t.logExaoneDone(payload.model));
+    } catch (err) {
+      statusPill.textContent = t.statusFallback;
+      const local = runLocalPolicySearch();
+      displayOptimizationResult({
+        sourceLabel: t.srcFallback,
+        summary: `(${err.message}) — ${local.summary}`,
+        baselineAlgo: local.baselineAlgo, baseMetrics: local.baseMetrics,
+        policy: local.bestPolicy, afterMetrics: local.bestMetrics
+      });
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  /* Event Listeners */
+  document.getElementById('btn-play').addEventListener('click', () => {
+    isPlaying = !isPlaying;
+    document.getElementById('btn-play').textContent = isPlaying ? T().pause : T().resume;
+  });
+  document.querySelectorAll('.speed-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      simSpeed = Number(btn.dataset.speed);
+      document.querySelectorAll('.speed-btn').forEach(b => b.setAttribute('data-active', String(Number(b.dataset.speed) === simSpeed)));
+    });
+  });
+  document.getElementById('btn-reset').addEventListener('click', () => rebuildBuilding(false));
+
+  document.querySelectorAll('.lang-btn').forEach(btn => {
+    btn.addEventListener('click', () => applyLanguage(btn.dataset.lang));
+  });
+  document.getElementById('btn-theme').addEventListener('click', () => {
+    document.documentElement.classList.toggle('light');
+    scene.palette = scene.readThemePalette();
+    document.getElementById('btn-theme').textContent = document.documentElement.classList.contains('light') ? T().themeDark : T().themeLight;
+    drawTrendChart();
+  });
+
+  document.querySelectorAll('.cam-btn[data-cam]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.cam-btn[data-cam]').forEach(b => b.setAttribute('data-active', 'false'));
+      btn.setAttribute('data-active', 'true');
+      scene.fitPreset(btn.dataset.cam, sim);
+    });
+  });
+  document.getElementById('btn-autorotate').addEventListener('click', e => {
+    scene.cam.autoRotate = !scene.cam.autoRotate;
+    e.currentTarget.setAttribute('data-active', String(scene.cam.autoRotate));
+  });
+
+  document.querySelectorAll('.tab-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const target = btn.dataset.tab;
+      document.querySelectorAll('.tab-btn').forEach(b => b.setAttribute('data-active', String(b.dataset.tab === target)));
+      ['config', 'exaone', 'heatmap'].forEach(id => document.getElementById(`panel-${id}`).classList.toggle('hidden', id !== target));
+      refreshTelemetryUI();
+    });
+  });
+
+  document.getElementById('inp-above').addEventListener('input', e => { sim.config.aboveFloors = Number(e.target.value); rebuildBuilding(true); });
+  document.getElementById('inp-basement').addEventListener('input', e => { sim.config.basementFloors = Number(e.target.value); rebuildBuilding(true); });
+  document.getElementById('inp-floor-h').addEventListener('input', e => { sim.config.floorHeight = Number(e.target.value); updateHeaderBadges(); scene.fitPreset('overview', sim); });
+  document.getElementById('inp-elev-count').addEventListener('input', e => { sim.config.elevatorCount = Number(e.target.value); rebuildBuilding(true); });
+  document.getElementById('inp-speed').addEventListener('input', e => { sim.config.maxSpeed = Number(e.target.value); updateHeaderBadges(); });
+  document.getElementById('inp-cap').addEventListener('input', e => { sim.config.capacity = Number(e.target.value); updateHeaderBadges(); });
+  document.getElementById('inp-rate').addEventListener('input', e => { sim.config.arrivalRatePerMin = Number(e.target.value); updateHeaderBadges(); });
+
+  document.querySelectorAll('.traffic-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      sim.config.trafficPattern = btn.dataset.traffic;
+      updateTrafficButtons();
+      sim.addLog(T().logTraffic(btn.firstElementChild.textContent));
+    });
+  });
+
+  document.getElementById('btn-manual-call').addEventListener('click', () => {
+    const f = Number(document.getElementById('call-from').value), t = Number(document.getElementById('call-to').value), n = Number(document.getElementById('call-count').value);
+    if (f === t) return;
+    for (let i = 0; i < n; i++) sim.spawnPassenger(f, t);
+    sim.addLog(T().logManual(sim.formatFloor(f), sim.formatFloor(t), n));
+  });
+  document.getElementById('btn-burst-up').addEventListener('click', () => {
+    for (let i = 0; i < 15; i++) {
+      const from = sim.config.basementFloors > 0 && Math.random() < 0.35 ? Math.floor(Math.random() * sim.config.basementFloors) : sim.groundIdx;
+      const to = sim.groundIdx + 1 + Math.floor(Math.random() * Math.max(1, sim.config.aboveFloors - 1));
+      sim.spawnPassenger(from, Math.min(to, sim.totalFloors - 1));
+    }
+    sim.addLog(T().logBurstUp);
+  });
+  document.getElementById('btn-burst-down').addEventListener('click', () => {
+    for (let i = 0; i < 15; i++) {
+      const from = sim.groundIdx + 1 + Math.floor(Math.random() * Math.max(1, sim.config.aboveFloors - 1));
+      const to = sim.config.basementFloors > 0 && Math.random() < 0.35 ? Math.floor(Math.random() * sim.config.basementFloors) : sim.groundIdx;
+      sim.spawnPassenger(Math.min(from, sim.totalFloors - 1), to);
+    }
+    sim.addLog(T().logBurstDown);
+  });
+
+  document.getElementById('btn-run-benchmark').addEventListener('click', () => {
+    const t = T(), box = document.getElementById('benchmark-box'), rowsEl = document.getElementById('benchmark-rows');
+    box.classList.remove('hidden');
+    const results = ALGO_IDS.map(id => ({ id, m: runHeadlessBenchmark(sim.config, id, sim.config.aiPolicy, 180, 202611) }));
+    const maxWaitBar = Math.max(1, ...results.map(r => r.m.avgWait)), bestWait = Math.min(...results.map(r => r.m.avgWait));
+    rowsEl.innerHTML = results.map(({ id, m }) => {
+      const pct = Math.round((m.avgWait / maxWaitBar) * 100), isBest = Math.abs(m.avgWait - bestWait) < 0.05;
+      return `
+        <div>
+          <div class="row-between mono">
+            <span style="${isBest ? 'font-weight:700;color:var(--link);' : ''}">${id}${isBest ? ' ★' : ''}</span>
+            <span>${t.benchRow(m.avgWait.toFixed(1), m.maxWait.toFixed(0), m.energyPerPax.toFixed(1))}</span>
+          </div>
+          <div class="progress-track" style="height:7px;"><div class="progress-fill" style="width:${pct}%;background:${isBest ? '#10b981' : 'var(--primary)'};"></div></div>
+        </div>
+      `;
+    }).join('');
+  });
+  document.getElementById('btn-close-bench').addEventListener('click', () => document.getElementById('benchmark-box').classList.add('hidden'));
+
+  document.getElementById('btn-exaone-optimize').addEventListener('click', runExaoneApiOptimization);
+  document.getElementById('btn-local-optimize').addEventListener('click', () => {
+    const t = T();
+    document.getElementById('exaone-payload-preview').textContent = JSON.stringify(buildExaonePromptPayload(), null, 2);
+    document.getElementById('exaone-status-pill').textContent = t.statusLocalDone;
+    const local = runLocalPolicySearch();
+    displayOptimizationResult({
+      sourceLabel: t.srcLocal, summary: local.summary,
+      baselineAlgo: local.baselineAlgo, baseMetrics: local.baseMetrics,
+      policy: local.bestPolicy, afterMetrics: local.bestMetrics
+    });
+  });
+
+  document.getElementById('btn-apply-policy').addEventListener('click', () => {
+    if (!pendingPolicy) return;
+    previousConfigSnapshot = { algorithm: sim.config.algorithm, aiPolicy: { ...sim.config.aiPolicy } };
+    sim.config.aiPolicy = { ...pendingPolicy };
+    sim.config.algorithm = 'EXAONE_AI';
+    trendMarkers.push({ t: sim.time, label: 'EXAONE_AI' });
+    sim.addLog(T().logAiApplied);
+    renderAlgorithmList(); updateHeaderBadges();
+    document.getElementById('exaone-status-pill').textContent = T().statusApplied;
+  });
+  document.getElementById('btn-revert-policy').addEventListener('click', () => {
+    if (!previousConfigSnapshot) return;
+    sim.config.algorithm = previousConfigSnapshot.algorithm;
+    sim.config.aiPolicy = { ...previousConfigSnapshot.aiPolicy };
+    trendMarkers.push({ t: sim.time, label: sim.config.algorithm });
+    sim.addLog(T().logReverted(sim.config.algorithm));
+    renderAlgorithmList(); updateHeaderBadges();
+  });
+  document.getElementById('btn-clear-log').addEventListener('click', () => { sim.logs = []; refreshTelemetryUI(); });
+
+  window.addEventListener('themechange', () => { scene.palette = scene.readThemePalette(); drawTrendChart(); });
+
+  // Initialize with English default
+  updateTrafficButtons();
+  rebuildBuilding(true);
+  applyLanguage('en');
+
+  let prevTs = performance.now();
+  function frame(ts) {
+    const realDt = Math.min(0.05, (ts - prevTs) / 1000);
+    prevTs = ts;
+    if (isPlaying) {
+      const scaledDt = realDt * simSpeed;
+      const subSteps = Math.max(1, Math.ceil(scaledDt / 0.05));
+      for (let i = 0; i < subSteps; i++) sim.step(scaledDt / subSteps);
+      if (sim.time - lastTrendSample >= 1.5) {
+        lastTrendSample = sim.time;
+        trendHistory.push({ t: sim.time, avgWait: sim.getMetrics().avgWait });
+        if (trendHistory.length > 90) trendHistory.shift();
+      }
+    }
+    scene.render(sim, realDt);
+    if (ts - lastUIUpdate > 160) { lastUIUpdate = ts; refreshTelemetryUI(); drawTrendChart(); }
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

@@ -455,16 +455,20 @@
           </div>
         </div>
 
-        <!-- Tab 3: EXAONE AI -->
+        <!-- Tab 3: AI Optimizer (EXAONE + Gemini) -->
         <div id="panel-exaone" class="hidden tab-panel scroll-thin xs">
           <div class="subcard pad-md stack-sm">
             <div class="row-between">
-              <span id="t-ex-cfg" style="font-weight:650;">EXAONE API Configuration</span>
+              <span id="t-ex-cfg" style="font-weight:650;">AI API Configuration</span>
               <span id="exaone-status-pill" class="status-pill">Idle</span>
+            </div>
+            <div class="seg-group" style="width:100%;display:grid;grid-template-columns:1fr 1fr;" aria-label="AI Provider">
+              <button data-provider="exaone" class="seg-btn provider-btn" data-active="true">EXAONE API</button>
+              <button data-provider="gemini" class="seg-btn provider-btn" data-active="false">Gemini API</button>
             </div>
             <div class="stack-sm">
               <label>
-                <span id="t-ex-url" class="muted" style="display:block;margin-bottom:3px;">API Endpoint (OpenAI-compatible / Vercel Proxy)</span>
+                <span id="t-ex-url" class="muted" style="display:block;margin-bottom:3px;">API Endpoint (Vercel Proxy / Direct)</span>
                 <input id="exaone-url" type="text" value="/api/exaone" class="input input-full mono" />
               </label>
               <div class="grid-2">
@@ -486,7 +490,7 @@
                 </label>
               </div>
               <label>
-                <span id="t-ex-key" class="muted" style="display:block;margin-bottom:3px;">EXAONE API Key (Bearer Token, optional if set in Vercel env)</span>
+                <span id="t-ex-key" class="muted" style="display:block;margin-bottom:3px;">API Key (Optional if set in Vercel env)</span>
                 <input id="exaone-key" type="password" placeholder="Enter LG AI Research EXAONE API Key" class="input input-full mono" />
               </label>
             </div>
@@ -502,7 +506,7 @@
               <span id="exaone-source-badge" class="muted">Not run</span>
             </div>
             <p id="exaone-summary" class="muted" style="margin:0;line-height:1.5;">
-              Sends building height, emergency cars, per-car floor restrictions, per-floor usage &amp; occupancy, and live congestion telemetry to EXAONE to synthesize optimal dispatch weights and idle staging—verified via same-seed A/B simulation.
+              Sends building height, emergency cars, per-car floor restrictions, per-floor usage &amp; occupancy, and live congestion telemetry to EXAONE or Gemini to synthesize optimal dispatch weights and idle staging—verified via same-seed A/B simulation.
             </p>
             <div id="exaone-ab-wrap" class="hidden stack-sm">
               <div class="grid-3 mono" style="text-align:center;">
@@ -512,7 +516,7 @@
               </div>
               <div id="exaone-params-view" class="card mono stack-xs" style="padding:9px;"></div>
               <div style="display:flex;gap:7px;">
-                <button id="btn-apply-policy" class="btn btn-primary" style="flex:1;">Apply EXAONE AI Policy Live</button>
+                <button id="btn-apply-policy" class="btn btn-primary" style="flex:1;">Apply AI Policy Live</button>
                 <button id="btn-revert-policy" class="btn">Revert</button>
               </div>
             </div>
@@ -522,9 +526,9 @@
             <summary id="t-ex-details" style="cursor:pointer;font-weight:600;">API Request Payload &amp; Vercel Proxy Guide</summary>
             <div class="stack-sm muted" style="margin-top:8px;">
               <p id="t-ex-guide" style="margin:0;line-height:1.5;">
-                When deployed on Vercel, <code class="mono">/api/exaone</code> proxies requests to <code class="mono">https://api.exaone.ai/v1/chat/completions</code> without browser CORS errors. Paste your key above or set <code class="mono">EXAONE_API_KEY</code> in Vercel Environment Variables.
+                On Vercel, <code class="mono">/api/exaone</code> proxies EXAONE (<code class="mono">EXAONE_API_KEY</code>) and <code class="mono">/api/gemini</code> proxies Google Gemini (<code class="mono">GEMINI_API_KEY</code>) without CORS errors. Gemini also supports direct browser calls via <code class="mono">generativelanguage.googleapis.com</code>.
               </p>
-              <pre id="exaone-payload-preview" class="pre-box mono scroll-thin">{ "status": "Run optimization to inspect the live EXAONE API JSON payload." }</pre>
+              <pre id="exaone-payload-preview" class="pre-box mono scroll-thin">{ "status": "Run optimization to inspect the live EXAONE / Gemini API JSON payload." }</pre>
             </div>
           </details>
         </div>
@@ -588,7 +592,7 @@
       trendTitle: 'Live Avg Wait Trend', trendNote: 'Dashed line = algorithm / mode change',
       fleetTitle: 'Elevator Fleet Status',
       fleetSummary: (p, e) => e > 0 ? `${p} std + ${e} EM` : `${p} active`,
-      tabConfig: 'Building', tabZones: 'Cars & Floors', tabExaone: 'EXAONE AI', tabHeatmap: 'Heatmap',
+      tabConfig: 'Building', tabZones: 'Cars & Floors', tabExaone: 'AI Optimize', tabHeatmap: 'Heatmap',
       secBldg: 'Building Above & Underground Height',
       totalH: m => `Total ${m}m`,
       lblAbove: 'Above-Ground Floors (1F ~ Top)', valAbove: (n, m) => `${n}F (${m}m)`,
@@ -621,19 +625,21 @@
       totalOcc: n => `Total ${n.toLocaleString()} pax`,
       tplLbl: 'Building Template', tplOffice: 'Office', tplMixed: 'Mixed-Use', tplRes: 'Residential',
       colFloor: 'Floor', colUsage: 'Floor Usage', colOcc: 'Occupants',
-      exCfg: 'EXAONE API Configuration', exIdle: 'Idle',
-      exUrl: 'API Endpoint (OpenAI-compatible / Vercel Proxy)',
-      exModel: 'Model ID', exEffort: 'Reasoning Effort',
-      exKey: 'EXAONE API Key (Bearer Token, optional if set in Vercel env)',
-      exKeyPh: 'Enter LG AI Research EXAONE API Key',
-      exBtnApi: 'Analyze & Optimize via EXAONE API',
+      exCfg: 'AI API Configuration', exIdle: 'Idle',
+      exUrl: 'API Endpoint (Vercel Proxy / Direct)',
+      exModel: 'Model ID', exEffort: 'Reasoning / Thinking',
+      exKeyExaone: 'EXAONE API Key (Bearer Token, optional if set in Vercel env)',
+      exKeyGemini: 'Gemini API Key (AIza..., optional if set in Vercel env)',
+      exKeyPhExaone: 'Enter LG AI Research EXAONE API Key',
+      exKeyPhGemini: 'Enter Google AI Studio Gemini API Key (AIza...)',
+      exBtnApi: p => `Analyze & Optimize via ${p === 'gemini' ? 'Gemini API' : 'EXAONE API'}`,
       exBtnLocal: 'Run Local AI Policy Search (No API Key Needed)',
       exRes: 'AI Efficiency Diagnosis & A/B Verification', exNotRun: 'Not run',
-      exDefaultSummary: 'Sends building height, emergency cars, per-car floor restrictions, per-floor usage & occupancy, and live congestion telemetry to EXAONE to synthesize optimal dispatch weights and idle staging—verified via same-seed A/B simulation.',
+      exDefaultSummary: 'Sends building height, emergency cars, per-car floor restrictions, per-floor usage & occupancy, and live congestion telemetry to EXAONE or Gemini to synthesize optimal dispatch weights and idle staging—verified via same-seed A/B simulation.',
       abWait: 'Avg Wait', abMax: 'Max Wait', abEnergy: 'Energy/Pax',
-      applyPolicy: 'Apply EXAONE AI Policy Live', revertPolicy: 'Revert',
+      applyPolicy: 'Apply AI Policy Live', revertPolicy: 'Revert',
       exDetails: 'API Request Payload & Vercel Proxy Guide',
-      exGuide: 'When deployed on Vercel, /api/exaone proxies requests to https://api.exaone.ai/v1/chat/completions without CORS errors. Paste your key above or set EXAONE_API_KEY in Vercel Environment Variables.',
+      exGuide: 'On Vercel, /api/exaone proxies EXAONE (EXAONE_API_KEY) and /api/gemini proxies Google Gemini (GEMINI_API_KEY) without CORS errors. Gemini also supports direct browser calls via generativelanguage.googleapis.com.',
       secHeat: 'Live Floor Demand Heatmap', heatSub: 'Usage · Occupants · Wait',
       secLog: 'Dispatch Event Log', clear: 'Clear',
       waitLbl: (w, t) => `W:${w} · ${t}`,
@@ -641,7 +647,8 @@
       benchRow: (w, mx, e) => `Wait ${w}s · Max ${mx}s · ${e}Wh`,
       paramBaseline: 'Baseline', paramPark: 'Idle Pre-Position Floors', paramSplit: 'High-Rise Express Split',
       paramSplitOff: 'Disabled (All-Floor)', paramCluster: 'Dest Cluster / Stop Penalty', paramDwell: 'Door Dwell Scale',
-      statusCalling: 'Calling EXAONE API...', statusOk: 'EXAONE API Connected',
+      statusCalling: p => `Calling ${p === 'gemini' ? 'Gemini' : 'EXAONE'} API...`,
+      statusOk: p => `${p === 'gemini' ? 'Gemini' : 'EXAONE'} API Connected`,
       statusLocalDone: 'Local Optimizer Done', statusApplied: 'AI Policy Active',
       statusNoKey: 'No Key → Local AI Search', statusFallback: 'API Error → Local Fallback',
       srcLocal: 'Local Multi-Objective AI Search', srcNoKey: 'Local AI Search (No Key)', srcFallback: 'Local AI Fallback (API Error)',
@@ -655,16 +662,16 @@
       logEmOff: 'Emergency Mode deactivated. Normal dispatch resumed.',
       logBurstUp: 'Morning rush burst: +15 passengers spawned by floor occupancy',
       logBurstDown: 'Evening rush burst: +15 passengers spawned by floor occupancy',
-      logAiApplied: 'Applied EXAONE AI optimized dispatch policy live.',
+      logAiApplied: 'Applied AI optimized dispatch policy live.',
       logReverted: a => `Reverted to previous algorithm (${a}).`,
-      logExaoneDone: m => `EXAONE API (${m}) efficiency analysis complete.`,
+      logAiDone: (p, m) => `${p === 'gemini' ? 'Gemini' : 'EXAONE'} API (${m}) efficiency analysis complete.`,
       algos: {
         SCAN: { name: 'SCAN (Classic Elevator)', desc: 'Sweeps all the way to serviceable top & bottom boundaries before reversing.' },
         LOOK: { name: 'LOOK (Smart Scan)', desc: 'Reverses immediately after serving the furthest pending call in its direction.' },
         NEAREST: { name: 'Nearest Car (Min ETA)', desc: 'Dispatches each hall call to the eligible car with the shortest ETA.' },
         ZONING: { name: 'Zone Split (Floor Partition)', desc: 'Partitions floors into dedicated zones while respecting per-car floor limits.' },
         DCS: { name: 'Destination Dispatch (DCS)', desc: 'Groups passengers with matching destinations into the same eligible car.' },
-        EXAONE_AI: { name: 'EXAONE AI Adaptive', desc: 'Applies EXAONE-tuned multi-objective weights, floor-usage staging & express split.' }
+        EXAONE_AI: { name: 'AI Adaptive (EXAONE / Gemini)', desc: 'Applies EXAONE or Gemini tuned weights, floor-usage staging & express split.' }
       },
       localSummary: (a, b, c, em, occ, patName, stratName, baseAlgo) =>
         `Evaluated 4 policies for ${a}F/B${b} (${c} std + ${em} EM, ${occ.toLocaleString()} occupants, ${patName}). "${stratName}" delivered the best wait & energy reduction vs ${baseAlgo}.`,
@@ -676,8 +683,8 @@
       ]
     },
     ko: {
-      title: '3D 엘리베이터 시뮬레이터 · EXAONE AI',
-      subtitle: '지상·지하 높이, 비상용 엘리베이터, 호기별 운행층, 층별 용도·상주인원 설정 및 EXAONE AI 최적화',
+      title: '3D 엘리베이터 시뮬레이터 · EXAONE & Gemini AI',
+      subtitle: '지상·지하 높이, 비상용 엘리베이터, 호기별 운행층, 층별 용도·상주인원 설정 및 EXAONE·Gemini AI 최적화',
       pause: '일시정지', resume: '재개', reset: '초기화',
       emBtnOff: '비상/화재 운전', emBtnOn: '비상 운전 해제',
       emAlert: '비상/화재 운전 가동중 · 일반 호기 1F 피난 복귀',
@@ -692,7 +699,7 @@
       trendTitle: '실시간 평균 대기시간 추이', trendNote: '점선 = 알고리즘·모드 변경',
       fleetTitle: '호기별 실시간 운행 상태',
       fleetSummary: (p, e) => e > 0 ? `일반 ${p}대 + 비상 ${e}대` : `${p}대 가동중`,
-      tabConfig: '빌딩 · 배차', tabZones: '호기 · 층설정', tabExaone: 'EXAONE AI', tabHeatmap: '혼잡 · 로그',
+      tabConfig: '빌딩 · 배차', tabZones: '호기 · 층설정', tabExaone: 'AI 최적화', tabHeatmap: '혼잡 · 로그',
       secBldg: '빌딩 지상 · 지하 높이 설정',
       totalH: m => `총 연직 ${m}m`,
       lblAbove: '지상 층수 (1F ~ 최고층)', valAbove: (n, m) => `${n}층 (${m}m)`,
@@ -725,19 +732,21 @@
       totalOcc: n => `총 ${n.toLocaleString()}명`,
       tplLbl: '빌딩 용도 프리셋', tplOffice: '오피스', tplMixed: '주상복합', tplRes: '주거타워',
       colFloor: '층', colUsage: '층별 용도', colOcc: '상주인원',
-      exCfg: 'EXAONE API 연동 설정', exIdle: '대기중',
-      exUrl: 'API 엔드포인트 (OpenAI 호환 / Vercel 프록시)',
-      exModel: '모델 ID', exEffort: '추론 강도 (reasoning_effort)',
-      exKey: 'EXAONE API Key (Bearer Token, Vercel 환경변수 설정 시 생략 가능)',
-      exKeyPh: 'LG AI Research 발급 키 입력',
-      exBtnApi: 'EXAONE API로 실시간 효율 분석 및 최적화',
+      exCfg: 'AI API 연동 설정', exIdle: '대기중',
+      exUrl: 'API 엔드포인트 (Vercel 프록시 / 직접 호출)',
+      exModel: '모델 ID', exEffort: '추론 강도 (Reasoning / Thinking)',
+      exKeyExaone: 'EXAONE API Key (Vercel 환경변수 EXAONE_API_KEY 설정 시 생략 가능)',
+      exKeyGemini: 'Gemini API Key (AIza..., Vercel 환경변수 GEMINI_API_KEY 설정 시 생략 가능)',
+      exKeyPhExaone: 'LG AI Research 발급 EXAONE API 키 입력',
+      exKeyPhGemini: 'Google AI Studio 발급 Gemini API 키 입력 (AIza...)',
+      exBtnApi: p => `${p === 'gemini' ? 'Gemini API' : 'EXAONE API'}로 실시간 효율 분석 및 최적화`,
       exBtnLocal: 'API 키 없이 로컬 AI 탐색 최적화 체험 (A/B 검증)',
       exRes: 'AI 효율성 진단 및 A/B 검증 결과', exNotRun: '미실행',
-      exDefaultSummary: '현재 빌딩의 지상·지하 높이, 비상용 호기, 호기별 운행 가능 층 제약, 층별 용도 및 상주인원 분포를 EXAONE 모델에 전달해 최적 배차 정책을 산출하고 동일 시드 A/B 시뮬레이션으로 개선율을 검증합니다.',
+      exDefaultSummary: '현재 빌딩의 지상·지하 높이, 비상용 호기, 호기별 운행 가능 층 제약, 층별 용도 및 상주인원 분포를 EXAONE 또는 Gemini 모델에 전달해 최적 배차 정책을 산출하고 동일 시드 A/B 시뮬레이션으로 개선율을 검증합니다.',
       abWait: '평균 대기', abMax: '최대 대기', abEnergy: '에너지 효율',
-      applyPolicy: 'EXAONE AI 정책 실시간 적용', revertPolicy: '이전 복원',
+      applyPolicy: 'AI 최적화 정책 실시간 적용', revertPolicy: '이전 복원',
       exDetails: 'API 요청 페이로드 & Vercel 프록시 안내',
-      exGuide: 'Vercel 배포 시 /api/exaone 서버리스 함수가 https://api.exaone.ai/v1/chat/completions로 CORS 오류 없이 자동 중계합니다. 위 입력란에 키를 넣거나 Vercel 환경변수 EXAONE_API_KEY를 설정하세요.',
+      exGuide: 'Vercel 배포 시 /api/exaone(EXAONE_API_KEY) 및 /api/gemini(GEMINI_API_KEY) 서버리스 함수가 CORS 오류 없이 자동 중계합니다. Gemini API는 브라우저에서 generativelanguage.googleapis.com 직접 호출도 지원합니다.',
       secHeat: '층별 실시간 대기 · 호출 히트맵', heatSub: '용도 · 상주인원 · 대기',
       secLog: '배차 이벤트 로그', clear: '지우기',
       waitLbl: (w, t) => `대기 ${w} · ${t}`,
@@ -745,7 +754,8 @@
       benchRow: (w, mx, e) => `대기 ${w}s · 최대 ${mx}s · ${e}Wh`,
       paramBaseline: '비교 기준', paramPark: '유휴 선제배치 층', paramSplit: '고층 급행 분리층',
       paramSplitOff: '비활성 (전층 통합)', paramCluster: '목적층 클러스터 / 정차 페널티', paramDwell: '도어 체류 최적화 배율',
-      statusCalling: 'EXAONE API 호출중...', statusOk: 'EXAONE API 연결 성공',
+      statusCalling: p => `${p === 'gemini' ? 'Gemini' : 'EXAONE'} API 호출중...`,
+      statusOk: p => `${p === 'gemini' ? 'Gemini' : 'EXAONE'} API 연결 성공`,
       statusLocalDone: '로컬 최적화 완료', statusApplied: 'AI 정책 적용중',
       statusNoKey: 'API 키 미입력 → 로컬 탐색', statusFallback: 'API 오류 → 로컬 폴백',
       srcLocal: '로컬 다목적 AI 탐색', srcNoKey: '로컬 AI 탐색 (API 키 미입력)', srcFallback: '로컬 AI 폴백 (API 오류)',
@@ -759,16 +769,16 @@
       logEmOff: '비상/화재 운전 해제. 일반 배차 운전으로 복귀했습니다.',
       logBurstUp: '상주인원 기반 출근 러시 승객 15명 일괄 호출',
       logBurstDown: '상주인원 기반 퇴근 러시 승객 15명 일괄 호출',
-      logAiApplied: 'EXAONE AI 최적화 정책을 실시간 시뮬레이션에 적용했습니다.',
+      logAiApplied: 'AI 최적화 정책을 실시간 시뮬레이션에 적용했습니다.',
       logReverted: a => `이전 알고리즘(${a})으로 복원했습니다.`,
-      logExaoneDone: m => `EXAONE API(${m}) 효율 분석 완료`,
+      logAiDone: (p, m) => `${p === 'gemini' ? 'Gemini' : 'EXAONE'} API (${m}) 효율 분석 완료`,
       algos: {
         SCAN: { name: 'SCAN (기본 엘리베이터)', desc: '호기별 운행 가능 최상·최하층까지 왕복하며 순차 처리합니다.' },
         LOOK: { name: 'LOOK (개선 스캔)', desc: '진행 방향의 마지막 요청 층까지만 이동 후 즉시 방향을 전환합니다.' },
         NEAREST: { name: 'Nearest Car (최단 ETA)', desc: '운행 가능한 호기 중 예상 도착 시간이 가장 짧은 호기에 배차합니다.' },
         ZONING: { name: 'Zone Split (존 분할)', desc: '호기별 운행 가능 층 제약을 준수하면서 구간별 전담 존으로 분산 배차합니다.' },
         DCS: { name: 'Destination Dispatch (목적층 군관리)', desc: '유사한 목적층 승객을 같은 운행 가능 호기로 묶어 배차합니다.' },
-        EXAONE_AI: { name: 'EXAONE AI Adaptive (AI 최적화)', desc: '층별 용도·상주인원·호기 제약을 반영한 EXAONE AI 최적화 정책을 적용합니다.' }
+        EXAONE_AI: { name: 'AI Adaptive (EXAONE / Gemini)', desc: 'EXAONE 또는 Gemini가 산출한 가중치·용도별 선제배치 정책을 실시간 적용합니다.' }
       },
       localSummary: (a, b, c, em, occ, patName, stratName, baseAlgo) =>
         `지상 ${a}F/지하 B${b}(일반 ${c}대 + 비상 ${em}대, 상주 ${occ.toLocaleString()}명, '${patName}') 분석 결과 「${stratName}」 정책이 기존 ${baseAlgo} 대비 대기시간과 에너지를 가장 크게 절감했습니다.`,
@@ -2096,13 +2106,13 @@
     document.querySelectorAll('.tpl-btn').forEach(b => { b.textContent = tpls[b.dataset.tpl] || b.textContent; });
     setText('t-col-floor', t.colFloor); setText('t-col-usage', t.colUsage); setText('t-col-occ', t.colOcc);
     setText('t-ex-cfg', t.exCfg); setText('t-ex-url', t.exUrl);
-    setText('t-ex-model', t.exModel); setText('t-ex-effort', t.exEffort); setText('t-ex-key', t.exKey);
-    document.getElementById('exaone-key').placeholder = t.exKeyPh;
-    setText('btn-exaone-optimize', t.exBtnApi); setText('btn-local-optimize', t.exBtnLocal);
+    setText('t-ex-model', t.exModel); setText('t-ex-effort', t.exEffort);
+    setText('btn-local-optimize', t.exBtnLocal);
     setText('t-ex-res', t.exRes);
     if (!lastOptResult) {
       setText('exaone-status-pill', t.exIdle); setText('exaone-source-badge', t.exNotRun); setText('exaone-summary', t.exDefaultSummary);
     } else displayOptimizationResult(lastOptResult);
+    syncProviderUI(false);
     setText('t-ab-wait', t.abWait); setText('t-ab-max', t.abMax); setText('t-ab-energy', t.abEnergy);
     setText('btn-apply-policy', t.applyPolicy); setText('btn-revert-policy', t.revertPolicy);
     setText('t-ex-details', t.exDetails); setText('t-ex-guide', t.exGuide);
@@ -2323,7 +2333,56 @@
     }
   }
 
-  function buildExaonePromptPayload() {
+  const isHttpOrigin = location.protocol === 'http:' || location.protocol === 'https:';
+  const AI_PROVIDERS = {
+    exaone: {
+      defaultUrl: isHttpOrigin ? '/api/exaone' : 'https://api.exaone.ai/v1/chat/completions',
+      models: ['k-exaone_v2.5', 'exaone-4.0-32b', 'exaone-3.5-32b-instruct'],
+      efforts: [
+        { val: 'low', label: 'low (Fast · Recommended)' },
+        { val: 'high', label: 'high (Balanced)' },
+        { val: 'max', label: 'max (Deep)' }
+      ]
+    },
+    gemini: {
+      defaultUrl: isHttpOrigin ? '/api/gemini' : 'https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent',
+      models: ['gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-4-argon', 'gemini-4-carbon', 'gemini-2.5-flash-lite'],
+      efforts: [
+        { val: 'LOW', label: 'LOW (Fast · Recommended)' },
+        { val: 'MEDIUM', label: 'MEDIUM (Balanced)' },
+        { val: 'HIGH', label: 'HIGH (Deep)' }
+      ]
+    }
+  };
+  let aiProvider = 'exaone';
+  const providerSaved = {
+    exaone: { url: AI_PROVIDERS.exaone.defaultUrl, model: AI_PROVIDERS.exaone.models[0], effort: 'low', key: '' },
+    gemini: { url: AI_PROVIDERS.gemini.defaultUrl, model: AI_PROVIDERS.gemini.models[0], effort: 'LOW', key: '' }
+  };
+
+  function syncProviderUI(populateControls = true) {
+    const t = T(), cfg = AI_PROVIDERS[aiProvider], saved = providerSaved[aiProvider];
+    document.querySelectorAll('.provider-btn').forEach(b => b.setAttribute('data-active', String(b.dataset.provider === aiProvider)));
+    const urlEl = document.getElementById('exaone-url');
+    const modEl = document.getElementById('exaone-model');
+    const effEl = document.getElementById('exaone-effort');
+    const keyEl = document.getElementById('exaone-key');
+    if (populateControls && urlEl && modEl && effEl && keyEl) {
+      urlEl.value = saved.url;
+      modEl.innerHTML = cfg.models.map(m => `<option value="${m}">${m}</option>`).join('');
+      modEl.value = saved.model;
+      effEl.innerHTML = cfg.efforts.map(e => `<option value="${e.val}">${e.label}</option>`).join('');
+      effEl.value = saved.effort;
+      keyEl.value = saved.key;
+    }
+    const kLbl = document.getElementById('t-ex-key');
+    if (kLbl) kLbl.textContent = aiProvider === 'gemini' ? t.exKeyGemini : t.exKeyExaone;
+    if (keyEl) keyEl.placeholder = aiProvider === 'gemini' ? t.exKeyPhGemini : t.exKeyPhExaone;
+    const btn = document.getElementById('btn-exaone-optimize');
+    if (btn) btn.textContent = t.exBtnApi(aiProvider);
+  }
+
+  function buildTelemetrySnapshot() {
     const m = sim.getMetrics(), waitCounts = {}, topFloors = [];
     for (const p of sim.waiting) { const f = sim.formatFloor(p.from); waitCounts[f] = (waitCounts[f] || 0) + 1; }
     for (let lvl = 0; lvl < sim.totalFloors; lvl++) {
@@ -2334,8 +2393,7 @@
       });
     }
     topFloors.sort((a, b) => (b.up + b.down) - (a.up + a.down));
-
-    const telemetry = {
+    return {
       building: {
         aboveFloors: sim.config.aboveFloors, basementFloors: sim.config.basementFloors,
         floorHeightMeters: sim.config.floorHeight,
@@ -2356,19 +2414,38 @@
       },
       hotFloors: topFloors.slice(0, 8), currentWaitingByFloor: waitCounts
     };
-    const model = document.getElementById('exaone-model').value || 'k-exaone_v2.5';
-    const effort = document.getElementById('exaone-effort').value || 'low';
+  }
+
+  function buildExaonePromptPayload() {
+    const telemetry = buildTelemetrySnapshot();
+    const model = document.getElementById('exaone-model').value || AI_PROVIDERS[aiProvider].models[0];
+    const effort = document.getElementById('exaone-effort').value || AI_PROVIDERS[aiProvider].efforts[0].val;
     const langInstruction = currentLang === 'ko' ? 'Korean (한국어)' : 'English';
+    const sysPrompt =
+      `You are an elevator group-control optimization AI. Analyze building specs (including emergency elevators, per-car floor restrictions, per-floor usage & occupant density) and live telemetry. Return ONLY strict JSON with analysisSummary in ${langInstruction}:\n` +
+      '{"analysisSummary":"2-3 sentence diagnosis","policy":{"wDistance":0.5..2.5,"wDirectionPenalty":1.0..4.0,"wLoadFactor":0.8..3.5,"wStopPenalty":1.0..4.0,"wWaitUrgency":0.2..1.5,"wDestCluster":0.5..4.0,"expressSplitRatio":0.0 or 0.4..0.75,"doorDwellScale":0.75..1.0,"idleParkingRatios":[-0.5..0.9 x3],"rebalanceIdle":true}}';
+    const userPrompt = `Optimize elevator dispatch for this 3D building:\n${JSON.stringify(telemetry, null, 2)}`;
+
+    if (aiProvider === 'gemini') {
+      const geminiBody = {
+        systemInstruction: { parts: [{ text: sysPrompt }] },
+        contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
+        generationConfig: {
+          responseMimeType: 'application/json',
+          maxOutputTokens: 2048
+        }
+      };
+      if (model.startsWith('gemini-3') || model.startsWith('gemini-4')) {
+        geminiBody.generationConfig.thinkingConfig = { thinkingLevel: effort };
+      }
+      return { model, payload: geminiBody };
+    }
+
     const payload = {
       model, max_tokens: 2048, temperature: 0.2,
       messages: [
-        {
-          role: 'system',
-          content:
-            `You are an elevator group-control optimization AI. Analyze building specs (including emergency elevators, per-car floor restrictions, per-floor usage & occupant density) and live telemetry. Return ONLY strict JSON with analysisSummary in ${langInstruction}:\n` +
-            '{"analysisSummary":"2-3 sentence diagnosis","policy":{"wDistance":0.5..2.5,"wDirectionPenalty":1.0..4.0,"wLoadFactor":0.8..3.5,"wStopPenalty":1.0..4.0,"wWaitUrgency":0.2..1.5,"wDestCluster":0.5..4.0,"expressSplitRatio":0.0 or 0.4..0.75,"doorDwellScale":0.75..1.0,"idleParkingRatios":[-0.5..0.9 x3],"rebalanceIdle":true}}'
-        },
-        { role: 'user', content: `Optimize elevator dispatch for this 3D building:\n${JSON.stringify(telemetry, null, 2)}` }
+        { role: 'system', content: sysPrompt },
+        { role: 'user', content: userPrompt }
       ]
     };
     if (model.startsWith('k-exaone')) payload.reasoning_effort = effort;
@@ -2453,7 +2530,7 @@
       : t.paramSplitOff;
 
     document.getElementById('exaone-params-view').innerHTML = `
-      <div class="row-between"><span class="muted">${t.paramBaseline}</span><span>${res.baselineAlgo} → EXAONE_AI</span></div>
+      <div class="row-between"><span class="muted">${t.paramBaseline}</span><span>${res.baselineAlgo} → AI_ADAPTIVE</span></div>
       <div class="row-between"><span class="muted">${t.paramPark}</span><span>${parkLabels} (${res.policy.rebalanceIdle ? 'ON' : 'OFF'})</span></div>
       <div class="row-between"><span class="muted">${t.paramSplit}</span><span>${splitLabel}</span></div>
       <div class="row-between"><span class="muted">${t.paramCluster}</span><span>${res.policy.wDestCluster.toFixed(1)} / ${res.policy.wStopPenalty.toFixed(1)}</span></div>
@@ -2463,12 +2540,13 @@
 
   async function runExaoneApiOptimization() {
     const t = T(), statusPill = document.getElementById('exaone-status-pill');
-    const url = document.getElementById('exaone-url').value.trim();
+    const rawUrl = document.getElementById('exaone-url').value.trim();
     const apiKey = document.getElementById('exaone-key').value.trim();
-    const payload = buildExaonePromptPayload();
-    document.getElementById('exaone-payload-preview').textContent = JSON.stringify(payload, null, 2);
+    const built = buildExaonePromptPayload();
+    const modelName = built.model;
+    document.getElementById('exaone-payload-preview').textContent = JSON.stringify(built, null, 2);
 
-    const isProxy = url.startsWith('/api/');
+    const isProxy = rawUrl.startsWith('/api/');
     if (!apiKey && !isProxy) {
       statusPill.textContent = t.statusNoKey;
       const local = runLocalPolicySearch();
@@ -2476,30 +2554,45 @@
       return;
     }
 
-    statusPill.textContent = t.statusCalling;
+    statusPill.textContent = t.statusCalling(aiProvider);
     const btn = document.getElementById('btn-exaone-optimize');
     btn.disabled = true;
     try {
-      const headers = { 'Content-Type': 'application/json' };
-      if (apiKey) headers['Authorization'] = `Bearer ${apiKey}`;
-      const resp = await fetch(url, { method: 'POST', headers, body: JSON.stringify(payload) });
-      if (!resp.ok) throw new Error(`HTTP ${resp.status} ${(await resp.text().catch(() => '')).slice(0, 120)}`);
+      let resp;
+      if (aiProvider === 'gemini') {
+        const isDirect = !isProxy && rawUrl.includes('{model}');
+        const targetUrl = isDirect ? rawUrl.replace('{model}', encodeURIComponent(modelName)) : rawUrl;
+        const headers = { 'Content-Type': 'application/json' };
+        if (apiKey) headers['x-goog-api-key'] = apiKey;
+        const bodyToSend = isProxy ? built : built.payload;
+        resp = await fetch(targetUrl, { method: 'POST', headers, body: JSON.stringify(bodyToSend) });
+      } else {
+        const headers = { 'Content-Type': 'application/json' };
+        if (apiKey) headers['Authorization'] = `Bearer ${apiKey}`;
+        resp = await fetch(rawUrl, { method: 'POST', headers, body: JSON.stringify(built) });
+      }
+
+      if (!resp.ok) throw new Error(`HTTP ${resp.status} ${(await resp.text().catch(() => '')).slice(0, 140)}`);
       const data = await resp.json();
-      const parsed = extractJsonFromText(data?.choices?.[0]?.message?.content || '');
-      if (!parsed || !parsed.policy) throw new Error('Could not parse policy JSON from EXAONE response.');
+      const rawText = aiProvider === 'gemini'
+        ? (data?.candidates?.[0]?.content?.parts || []).map(pt => pt.text || '').join('\n')
+        : (data?.choices?.[0]?.message?.content || '');
+      const parsed = extractJsonFromText(rawText);
+      if (!parsed || !parsed.policy) throw new Error(`Could not parse policy JSON from ${aiProvider.toUpperCase()} response.`);
 
       const policy = sanitizePolicy(parsed.policy), seed = 772026;
       const baselineAlgo = sim.config.algorithm === 'EXAONE_AI' ? 'LOOK' : sim.config.algorithm;
       const baseMetrics = runHeadlessBenchmark(sim.config, baselineAlgo, null, 180, seed);
       const afterMetrics = runHeadlessBenchmark(sim.config, 'EXAONE_AI', policy, 180, seed);
 
-      statusPill.textContent = t.statusOk;
+      const providerTitle = aiProvider === 'gemini' ? 'Gemini API' : 'EXAONE API';
+      statusPill.textContent = t.statusOk(aiProvider);
       displayOptimizationResult({
-        sourceLabel: `EXAONE API (${payload.model})`,
-        summary: parsed.analysisSummary || 'EXAONE optimized the fleet dispatch policy.',
+        sourceLabel: `${providerTitle} (${modelName})`,
+        summary: parsed.analysisSummary || `${providerTitle} optimized the fleet dispatch policy.`,
         baselineAlgo, baseMetrics, policy, afterMetrics
       });
-      sim.addLog(t.logExaoneDone(payload.model));
+      sim.addLog(t.logAiDone(aiProvider, modelName));
     } catch (err) {
       statusPill.textContent = t.statusFallback;
       const local = runLocalPolicySearch();
@@ -2662,6 +2755,21 @@
   });
   document.getElementById('btn-close-bench').addEventListener('click', () => document.getElementById('benchmark-box').classList.add('hidden'));
 
+  document.querySelectorAll('.provider-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const next = btn.dataset.provider;
+      if (!AI_PROVIDERS[next] || next === aiProvider) return;
+      providerSaved[aiProvider] = {
+        url: document.getElementById('exaone-url').value.trim(),
+        model: document.getElementById('exaone-model').value,
+        effort: document.getElementById('exaone-effort').value,
+        key: document.getElementById('exaone-key').value
+      };
+      aiProvider = next;
+      syncProviderUI(true);
+    });
+  });
+
   document.getElementById('btn-exaone-optimize').addEventListener('click', runExaoneApiOptimization);
   document.getElementById('btn-local-optimize').addEventListener('click', () => {
     const t = T();
@@ -2676,7 +2784,7 @@
     previousConfigSnapshot = { algorithm: sim.config.algorithm, aiPolicy: { ...sim.config.aiPolicy } };
     sim.config.aiPolicy = { ...pendingPolicy };
     sim.config.algorithm = 'EXAONE_AI';
-    trendMarkers.push({ t: sim.time, label: 'EXAONE_AI' });
+    trendMarkers.push({ t: sim.time, label: aiProvider === 'gemini' ? 'GEMINI_AI' : 'EXAONE_AI' });
     sim.addLog(T().logAiApplied);
     renderAlgorithmList(); updateHeaderBadges();
     document.getElementById('exaone-status-pill').textContent = T().statusApplied;
@@ -2693,6 +2801,7 @@
 
   window.addEventListener('themechange', () => { scene.palette = scene.readThemePalette(); drawTrendChart(); });
 
+  syncProviderUI(true);
   updateTrafficButtons();
   rebuildBuilding(true, false);
   applyLanguage('en');

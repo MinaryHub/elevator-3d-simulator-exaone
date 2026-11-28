@@ -5,11 +5,11 @@
 <h1 align="center">3D Elevator Simulator · EXAONE AI</h1>
 
 <p align="center">
-  Interactive 3D WebGL elevator traffic simulator with above-ground &amp; underground building height controls, 6 switchable dispatch algorithms, EN/KR bilingual UI (English default), and LG EXAONE API efficiency optimization.
+  Interactive 3D WebGL elevator traffic simulator with above-ground &amp; underground building height controls, emergency/firefighter elevators, per-car serviceable floor restrictions, per-floor usage &amp; occupant density, 6 dispatch algorithms, EN/KR bilingual UI (English default), and LG EXAONE API efficiency optimization.
 </p>
 
 <p align="center">
-  <a href="https://vercel.com/new/import?s=https%3A%2F%2Fgithub.com%2Fknoxxr%2Felevator-3d-simulator-exaone">
+  <a href="https://vercel.com/new/import?s=https%3A%2F%2Fgithub.com%2FMinaryHub%2Felevator-3d-simulator-exaone">
     <img src="https://vercel.com/button" alt="Deploy with Vercel" />
   </a>
 </p>
@@ -18,36 +18,41 @@
 
 ## Features
 
-- **3D Architectural WebGL Viewport**: Real-time 3D building with adjustable above-ground floors (`3F–36F`), subterranean basement cutaway (`0–B8`), floor-to-floor height (`2.8m–5.0m`), animated hoist cables, counterweights, sliding doors, and waiting/riding passengers.
-- **Fleet & Traffic Controls**: Adjust elevator count (`1–8 cars`), max speed, capacity, arrival rate, manual floor-to-floor calls, and rush-hour bursts (`Morning`, `Evening`, `Lunch`, `Balanced`).
-- **6 Dispatch Algorithms + Benchmark**: Switch live between `SCAN`, `LOOK`, `Nearest Car (ETA)`, `Zone Split`, `Destination Dispatch (DCS)`, and `EXAONE AI Adaptive`, or run a 3-minute deterministic seeded benchmark across all 6.
-- **EXAONE API Optimization (`/api/exaone`)**: Connects to LG AI Research's OpenAI-compatible EXAONE API (`k-exaone_v2.5`) via a Vercel Serverless Function proxy to generate tuned dispatch weights, idle pre-positioning floors, and express splits—verified with same-seed A/B simulation.
+- **3D Architectural WebGL Viewport**: Real-time 3D building with adjustable above-ground floors (`3F–36F`), subterranean basement cutaway (`0–B8`), floor-to-floor height (`2.8m–5.0m`), usage-colored floor slabs, hoist cables, counterweights, sliding doors, and animated passengers.
+- **Emergency / Firefighter Elevators (`EM1–EM2`)**: Add `0–2` crimson fire-rated emergency cars (`Assist All Floors` or `1F Standby` during normal operation). Activate **Emergency Mode** to automatically recall regular passenger cars to `1F` while emergency cars run express rescue operations across all floors.
+- **Per-Elevator Serviceable Floor Restrictions**: Configure each elevator (`E1–E8`, `EM1–EM2`) with zone presets (`All`, `Low Zone`, `High Zone`, `Odd`, `Even`) or toggle individual floors ON/OFF. Includes visual 3D shaft block markers and automatic `1F` transfer routing when a trip spans non-overlapping zones.
+- **Per-Floor Usage & Occupant Density**: Assign each floor a purpose (`Parking`, `Main Lobby`, `Office`, `Retail`, `Cafeteria`, `Residential`, `Executive`, `Mechanical/Refuge`) and occupant count (`0–300 pax`) using quick templates (`Office`, `Mixed-Use`, `Residential`) or individual edits—directly driving 3D floor visuals and weighted passenger demand.
+- **6 Dispatch Algorithms + Benchmark**: Switch live between `SCAN`, `LOOK`, `Nearest Car (ETA)`, `Zone Split`, `Destination Dispatch (DCS)`, and `EXAONE AI Adaptive`, or run a 3-minute seeded benchmark across all 6.
+- **EXAONE API Optimization (`/api/exaone`)**: Connects to LG AI Research's OpenAI-compatible EXAONE API (`k-exaone_v2.5`) via a Vercel Serverless Function proxy, feeding full building geometry, emergency cars, floor-zone restrictions, usage/occupancy distribution, and live telemetry into EXAONE—verified with same-seed A/B simulation.
 - **Bilingual UI (EN / 한국어)**: English by default with instant one-click switch to Korean, plus Dark/Light theme toggle.
 
 ## Screenshots
 
-### 1. 3D Building Overview (English Default)
+### 1. 3D Building Overview (`4 Std + 1 Emergency Car`, English Default)
 ![Overview English](./screenshots/01-overview-en.png)
 
-### 2. High-Rise & Subterranean Basement Cutaway (`24F / B5 / 6 Cars`)
-![Basement Highrise](./screenshots/02-basement-highrise-en.png)
+### 2. Per-Car Serviceable Floor Matrix & Per-Floor Usage / Occupants Editor
+![Cars and Floors Config](./screenshots/02-cars-floors-zones-en.png)
 
-### 3. EXAONE AI Efficiency Optimization & A/B Verification
-![EXAONE AI Optimization](./screenshots/03-exaone-ai-optimization-en.png)
+### 3. Emergency / Fire Recall Mode (`비상/화재 운전` · Korean Mode)
+![Emergency Mode Korean](./screenshots/03-emergency-mode-kr.png)
 
-### 4. Korean Mode (`한국어`) & 6-Algorithm Benchmark
-![Korean Benchmark](./screenshots/04-korean-benchmark-kr.png)
+### 4. EXAONE AI Efficiency Optimization & A/B Verification
+![EXAONE AI Optimization](./screenshots/04-exaone-ai-optimization-en.png)
+
+### 5. Live Floor Demand Heatmap (Usage · Occupants · Waiting)
+![Korean Heatmap](./screenshots/05-korean-heatmap-kr.png)
 
 ---
 
 ## Deploy to Vercel
 
-1. Push this directory to a GitHub repository and import it in [Vercel](https://vercel.com/new), **or** run:
+1. Click **Deploy with Vercel** above or run:
    ```bash
    npx vercel --prod
    ```
 2. *(Optional)* In Vercel **Project Settings → Environment Variables**, set:
-   - `EXAONE_API_KEY`: Your LG AI Research EXAONE API key (enables zero-config `/api/exaone` calls without pasting a key in the browser).
+   - `EXAONE_API_KEY`: Your LG AI Research EXAONE API key (enables zero-config `/api/exaone` calls).
    - `EXAONE_API_URL` *(optional)*: Defaults to `https://api.exaone.ai/v1/chat/completions`.
 
 ## Local Development

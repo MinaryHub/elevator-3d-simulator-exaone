@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="description" content="Interactive 3D WebGL Elevator Simulator with above-ground & underground building height controls, 6 dispatch algorithms, and LG EXAONE AI efficiency optimization." />
+  <meta name="description" content="Interactive 3D WebGL Elevator Simulator with emergency elevators, per-car floor access, per-floor usage & occupancy, 6 dispatch algorithms, and LG EXAONE AI optimization." />
   <title>3D Elevator Simulator · EXAONE AI</title>
   <link rel="icon" type="image/svg+xml" href="/icons/favicon.svg" />
   <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png" />
@@ -23,7 +23,7 @@
       --up: #10b981;
       --down: #0ea5e9;
       --warn: #f59e0b;
-      --danger: #ef4444;
+      --danger: #dc2626;
     }
     html.light {
       --bg: #f1f5f9;
@@ -52,18 +52,18 @@
     .muted { color: var(--muted); }
     .hidden { display: none !important; }
 
-    .app-shell { max-width: 1520px; margin: 0 auto; padding: 12px 16px 20px; display: flex; flex-direction: column; gap: 12px; }
+    .app-shell { max-width: 1540px; margin: 0 auto; padding: 12px 16px 20px; display: flex; flex-direction: column; gap: 12px; }
     .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; }
     .subcard { background: var(--content); border: 1px solid var(--border); border-radius: 9px; }
 
     /* Header */
-    .topbar { padding: 10px 14px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+    .topbar { padding: 10px 14px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
     .brand { display: flex; align-items: center; gap: 11px; min-width: 0; }
     .brand-icon { width: 38px; height: 38px; border-radius: 9px; overflow: hidden; flex-shrink: 0; border: 1px solid var(--border); background: #0b1220; display: flex; align-items: center; justify-content: center; }
     .brand-icon img, .brand-icon svg { width: 100%; height: 100%; object-fit: cover; display: block; }
     .brand-title { font-size: 15px; font-weight: 650; margin: 0; letter-spacing: -0.01em; }
     .brand-sub { font-size: 12px; color: var(--muted); margin: 1px 0 0; }
-    .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
+    .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 
     .btn {
       padding: 6px 10px; border-radius: 8px; border: 1px solid var(--border);
@@ -73,6 +73,9 @@
     .btn:hover { background: var(--card); }
     .btn-primary { background: var(--primary); color: var(--primary-fg); border-color: var(--primary); }
     .btn-primary:hover { opacity: 0.92; background: var(--primary); }
+    .btn-danger { background: color-mix(in srgb, var(--danger) 14%, var(--content)); border-color: color-mix(in srgb, var(--danger) 55%, var(--border)); color: #f87171; }
+    html.light .btn-danger { color: #b91c1c; }
+    .btn-danger[data-active="true"] { background: var(--danger); border-color: var(--danger); color: #ffffff; }
     .btn-sm { padding: 4px 8px; border-radius: 6px; font-size: 12px; }
     .seg-group { display: inline-flex; border-radius: 8px; border: 1px solid var(--border); background: var(--content); overflow: hidden; }
     .seg-btn { border: 0; background: transparent; padding: 6px 8px; font-size: 12px; font-weight: 500; }
@@ -80,8 +83,8 @@
     .seg-btn[data-active="true"] { background: var(--primary); color: var(--primary-fg); }
 
     /* Main Split */
-    .main-grid { display: grid; grid-template-columns: minmax(0, 1fr) 410px; gap: 12px; align-items: start; }
-    @media (max-width: 1060px) { .main-grid { grid-template-columns: 1fr; } }
+    .main-grid { display: grid; grid-template-columns: minmax(0, 1fr) 435px; gap: 12px; align-items: start; }
+    @media (max-width: 1100px) { .main-grid { grid-template-columns: 1fr; } }
     .left-col { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 
     /* Viewport */
@@ -94,7 +97,7 @@
     @media (max-width: 640px) { .canvas-wrap { height: 370px; } }
     .canvas-wrap canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 
-    .overlay-tl { position: absolute; top: 10px; left: 10px; display: flex; flex-wrap: wrap; gap: 6px; pointer-events: none; max-width: 62%; }
+    .overlay-tl { position: absolute; top: 10px; left: 10px; display: flex; flex-wrap: wrap; gap: 6px; pointer-events: none; max-width: 48%; }
     .overlay-tr { position: absolute; top: 10px; right: 10px; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 5px; max-width: 55%; }
     .overlay-bottom { position: absolute; left: 10px; right: 10px; bottom: 8px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px; pointer-events: none; }
     .hud-pill {
@@ -102,6 +105,7 @@
       background: color-mix(in srgb, var(--card) 86%, transparent);
       border: 1px solid var(--border); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
     }
+    .hud-pill-alert { background: rgba(220, 38, 38, 0.92); border-color: #ef4444; color: #ffffff; font-weight: 650; }
     .cam-btn {
       font-size: 12px; padding: 4px 8px; border-radius: 6px;
       border: 1px solid var(--border);
@@ -109,7 +113,7 @@
       backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
     }
     .cam-btn[data-active="true"] { background: var(--primary); color: var(--primary-fg); border-color: var(--primary); }
-    .legend { display: flex; align-items: center; gap: 10px; }
+    .legend { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; }
     .swatch { width: 9px; height: 9px; border-radius: 2px; display: inline-block; margin-right: 4px; vertical-align: middle; }
 
     /* Manual Call Bar */
@@ -134,48 +138,51 @@
     .chart-stage canvas { width: 100%; height: 100%; display: block; }
     .fleet-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; max-height: 112px; overflow-y: auto; padding-right: 2px; }
     .fleet-item { background: var(--card); border: 1px solid var(--border); border-radius: 7px; padding: 6px 8px; font-size: 12px; }
+    .fleet-item-em { border-color: color-mix(in srgb, var(--danger) 55%, var(--border)); }
     .progress-track { width: 100%; height: 4px; border-radius: 99px; background: var(--border); overflow: hidden; margin-top: 4px; }
     .progress-fill { height: 100%; border-radius: 99px; }
 
-    /* Sidebar Tabs */
+    /* Sidebar Tabs (4 tabs) */
     .sidebar { overflow: hidden; display: flex; flex-direction: column; }
-    .tab-bar { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; padding: 6px; background: var(--content); border-bottom: 1px solid var(--border); }
-    .tab-btn { border: 1px solid transparent; background: transparent; padding: 7px 6px; border-radius: 8px; font-size: 12px; font-weight: 600; }
+    .tab-bar { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 6px; background: var(--content); border-bottom: 1px solid var(--border); }
+    .tab-btn { border: 1px solid transparent; background: transparent; padding: 7px 4px; border-radius: 8px; font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .tab-btn[data-active="true"] { background: var(--primary); color: var(--primary-fg); border-color: var(--primary); }
-    .tab-panel { padding: 14px; display: flex; flex-direction: column; gap: 14px; max-height: 770px; overflow-y: auto; }
-    .sec-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
-    .sec-title { font-size: 12px; font-weight: 650; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); margin: 0; }
+    .tab-panel { padding: 13px; display: flex; flex-direction: column; gap: 13px; max-height: 775px; overflow-y: auto; }
+    .sec-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 6px; }
+    .sec-title { font-size: 12px; font-weight: 650; text-transform: uppercase; letter-spacing: 0.03em; color: var(--muted); margin: 0; }
     .row-between { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
     .stack-sm { display: flex; flex-direction: column; gap: 8px; }
     .stack-xs { display: flex; flex-direction: column; gap: 5px; }
     .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
     .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
-    .pad-md { padding: 11px; }
+    .pad-md { padding: 10px 11px; }
 
-    .traffic-btn {
-      text-align: left; padding: 7px 9px; border-radius: 8px;
-      border: 1px solid var(--border); background: var(--card); font-size: 12px;
-    }
-    .traffic-btn[data-active="true"] {
-      border-color: var(--primary);
-      background: color-mix(in srgb, var(--primary) 14%, var(--card));
-    }
-    .algo-card {
-      padding: 9px 10px; border-radius: 9px; border: 1px solid var(--border);
-      background: var(--content); cursor: pointer; font-size: 12px;
-      transition: border-color 0.15s ease, background 0.15s ease;
-    }
-    .algo-card[data-selected="true"] {
-      border-color: var(--primary);
-      background: color-mix(in srgb, var(--primary) 13%, var(--card));
-    }
+    .traffic-btn { text-align: left; padding: 7px 9px; border-radius: 8px; border: 1px solid var(--border); background: var(--card); font-size: 12px; }
+    .traffic-btn[data-active="true"] { border-color: var(--primary); background: color-mix(in srgb, var(--primary) 14%, var(--card)); }
+    .algo-card { padding: 8px 10px; border-radius: 9px; border: 1px solid var(--border); background: var(--content); cursor: pointer; font-size: 12px; transition: border-color 0.15s ease, background 0.15s ease; }
+    .algo-card[data-selected="true"] { border-color: var(--primary); background: color-mix(in srgb, var(--primary) 13%, var(--card)); }
     .link-btn { border: 0; background: transparent; color: var(--link); font-size: 12px; padding: 0; font-weight: 500; }
     .link-btn:hover { text-decoration: underline; }
     .status-pill { font-size: 12px; padding: 2px 8px; border-radius: 99px; border: 1px solid var(--border); background: var(--card); color: var(--muted); }
-    .pre-box {
-      margin: 0; padding: 8px; border-radius: 7px; border: 1px solid var(--border);
-      background: var(--card); font-size: 12px; overflow: auto; max-height: 160px;
+    .em-badge { font-size: 12px; padding: 1px 6px; border-radius: 5px; background: rgba(220,38,38,0.18); color: #f87171; border: 1px solid rgba(220,38,38,0.45); font-weight: 600; }
+    html.light .em-badge { color: #b91c1c; }
+
+    /* Per-Car Floor Matrix & Per-Floor Editor */
+    .car-cfg-card { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 8px 9px; display: flex; flex-direction: column; gap: 6px; }
+    .floor-pill-grid { display: flex; flex-wrap: wrap; gap: 3px; padding-top: 4px; }
+    .floor-pill {
+      font-size: 12px; padding: 2px 6px; border-radius: 5px; border: 1px solid var(--border);
+      background: var(--content); color: var(--muted); font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
     }
+    .floor-pill[data-on="true"] { background: color-mix(in srgb, var(--primary) 22%, var(--card)); border-color: var(--primary); color: var(--fg); font-weight: 600; }
+    .floor-pill-em[data-on="true"] { background: rgba(220,38,38,0.22); border-color: #ef4444; color: var(--fg); font-weight: 600; }
+    .floor-row {
+      display: grid; grid-template-columns: 44px 1fr 72px; align-items: center; gap: 6px;
+      padding: 4px 6px; border-radius: 7px; background: var(--card); border: 1px solid var(--border);
+    }
+    .occ-input { width: 100%; padding: 3px 6px; border-radius: 6px; border: 1px solid var(--border); background: var(--content); font-size: 12px; text-align: right; }
+
+    .pre-box { margin: 0; padding: 8px; border-radius: 7px; border: 1px solid var(--border); background: var(--card); font-size: 12px; overflow: auto; max-height: 160px; }
     .scroll-thin::-webkit-scrollbar { width: 6px; height: 6px; }
     .scroll-thin::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--muted) 35%, transparent); border-radius: 99px; }
   </style>
@@ -191,12 +198,13 @@
         </div>
         <div>
           <h1 id="t-title" class="brand-title">3D Elevator Simulator · EXAONE AI</h1>
-          <p id="t-subtitle" class="brand-sub">Above-ground &amp; underground building height controls, multi-car algorithms &amp; EXAONE API efficiency optimization</p>
+          <p id="t-subtitle" class="brand-sub">Building height, emergency elevators, per-car floor zones, floor usage &amp; occupancy, and EXAONE AI optimization</p>
         </div>
       </div>
 
       <div class="toolbar">
         <span id="sim-clock" class="mono xs subcard" style="padding:5px 9px;">00:00.0</span>
+        <button id="btn-emergency" class="btn btn-danger" data-active="false">Emergency Mode</button>
         <button id="btn-play" class="btn btn-primary">Pause</button>
         <div class="seg-group">
           <button data-speed="0.5" class="seg-btn speed-btn">0.5x</button>
@@ -226,6 +234,8 @@
             <div class="overlay-tl">
               <div id="badge-building" class="hud-pill mono">Above 15F (54.0m) · Basement B3 (-10.8m)</div>
               <div id="badge-algo" class="hud-pill">Algorithm: LOOK</div>
+              <div id="badge-pop" class="hud-pill mono">Occupants: 0</div>
+              <div id="badge-emergency" class="hidden hud-pill hud-pill-alert">EMERGENCY RESCUE ACTIVE</div>
             </div>
 
             <div class="overlay-tr">
@@ -242,7 +252,7 @@
                 <span><span class="swatch" style="background:#10b981"></span><span id="t-leg-up">Up</span></span>
                 <span><span class="swatch" style="background:#0ea5e9"></span><span id="t-leg-down">Down</span></span>
                 <span><span class="swatch" style="background:#f59e0b"></span><span id="t-leg-doors">Boarding</span></span>
-                <span><span class="swatch" style="background:#ef4444"></span><span id="t-leg-long">Long Wait</span></span>
+                <span><span class="swatch" style="background:#dc2626"></span><span id="t-leg-em">Emergency Car</span></span>
               </div>
             </div>
           </div>
@@ -300,7 +310,7 @@
             <div class="subcard chart-box">
               <div class="row-between xs">
                 <span id="t-fleet-title" style="font-weight:600;">Elevator Fleet Status</span>
-                <span id="fleet-summary" class="mono muted">4 active</span>
+                <span id="fleet-summary" class="mono muted">4 + 1 EM</span>
               </div>
               <div id="fleet-cards" class="fleet-grid scroll-thin"></div>
             </div>
@@ -308,15 +318,16 @@
         </section>
       </div>
 
-      <!-- Right Sidebar -->
+      <!-- Right Sidebar (4 Tabs) -->
       <aside class="card sidebar">
         <div class="tab-bar">
-          <button data-tab="config" data-active="true" class="tab-btn" id="t-tab-config">Building &amp; Algo</button>
+          <button data-tab="config" data-active="true" class="tab-btn" id="t-tab-config">Building</button>
+          <button data-tab="zones" data-active="false" class="tab-btn" id="t-tab-zones">Cars &amp; Floors</button>
           <button data-tab="exaone" data-active="false" class="tab-btn" id="t-tab-exaone">EXAONE AI</button>
-          <button data-tab="heatmap" data-active="false" class="tab-btn" id="t-tab-heatmap">Floors &amp; Log</button>
+          <button data-tab="heatmap" data-active="false" class="tab-btn" id="t-tab-heatmap">Heatmap</button>
         </div>
 
-        <!-- Tab 1 -->
+        <!-- Tab 1: Building & Algorithm -->
         <div id="panel-config" class="tab-panel scroll-thin">
           <div>
             <div class="sec-head">
@@ -340,11 +351,24 @@
           </div>
 
           <div>
-            <div class="sec-head"><h2 id="t-sec-fleet" class="sec-title">Elevator Fleet &amp; Specs</h2></div>
+            <div class="sec-head"><h2 id="t-sec-fleet" class="sec-title">Elevator Fleet &amp; Emergency Cars</h2></div>
             <div class="subcard pad-md stack-sm xs">
-              <div>
-                <div class="row-between"><span id="t-lbl-count">Number of Elevators</span><span id="val-elev-count" class="mono" style="font-weight:600;">4 cars</span></div>
-                <input id="inp-elev-count" type="range" min="1" max="8" value="4" />
+              <div class="grid-2">
+                <div>
+                  <div class="row-between"><span id="t-lbl-count">Passenger Cars</span><span id="val-elev-count" class="mono" style="font-weight:600;">4</span></div>
+                  <input id="inp-elev-count" type="range" min="1" max="8" value="4" />
+                </div>
+                <div>
+                  <div class="row-between"><span id="t-lbl-em-count">Emergency Cars</span><span id="val-em-count" class="mono" style="font-weight:600;color:#f87171;">1</span></div>
+                  <input id="inp-em-count" type="range" min="0" max="2" value="1" />
+                </div>
+              </div>
+              <div class="row-between" style="padding-top:2px;">
+                <span id="t-lbl-em-mode" class="muted">Emergency Car Normal Mode</span>
+                <select id="sel-em-mode" class="select">
+                  <option value="assist">Assist All Floors</option>
+                  <option value="standby">Standby at 1F Only</option>
+                </select>
               </div>
               <div class="grid-2">
                 <div>
@@ -363,10 +387,10 @@
             <div class="sec-head"><h2 id="t-sec-traffic" class="sec-title">Passenger Traffic Pattern</h2></div>
             <div class="subcard pad-md stack-sm xs">
               <div class="grid-2">
-                <button data-traffic="morning" class="traffic-btn" data-active="true"><div id="t-tr-m1" style="font-weight:600;">Morning Rush</div><div id="t-tr-m2" class="muted">1F/B → Upper</div></button>
-                <button data-traffic="evening" class="traffic-btn"><div id="t-tr-e1" style="font-weight:600;">Evening Rush</div><div id="t-tr-e2" class="muted">Upper → 1F/B</div></button>
-                <button data-traffic="lunch" class="traffic-btn"><div id="t-tr-l1" style="font-weight:600;">Lunch Peak</div><div id="t-tr-l2" class="muted">Lobby + Inter-floor</div></button>
-                <button data-traffic="balanced" class="traffic-btn"><div id="t-tr-b1" style="font-weight:600;">Balanced</div><div id="t-tr-b2" class="muted">Uniform Random</div></button>
+                <button data-traffic="morning" class="traffic-btn" data-active="true"><div id="t-tr-m1" style="font-weight:600;">Morning Rush</div><div id="t-tr-m2" class="muted">Lobby/Parking → Work</div></button>
+                <button data-traffic="evening" class="traffic-btn"><div id="t-tr-e1" style="font-weight:600;">Evening Rush</div><div id="t-tr-e2" class="muted">Upper → Lobby/Parking</div></button>
+                <button data-traffic="lunch" class="traffic-btn"><div id="t-tr-l1" style="font-weight:600;">Lunch Peak</div><div id="t-tr-l2" class="muted">Cafeteria + Lobby</div></button>
+                <button data-traffic="balanced" class="traffic-btn"><div id="t-tr-b1" style="font-weight:600;">Balanced</div><div id="t-tr-b2" class="muted">Population-Weighted</div></button>
               </div>
               <div>
                 <div class="row-between"><span id="t-lbl-rate">Arrival Rate</span><span id="val-rate" class="mono">36 pax/min</span></div>
@@ -391,7 +415,47 @@
           </div>
         </div>
 
-        <!-- Tab 2: EXAONE AI -->
+        <!-- Tab 2: Per-Elevator Serviceable Floors & Per-Floor Usage / Occupants -->
+        <div id="panel-zones" class="hidden tab-panel scroll-thin xs">
+          <!-- Per-Elevator Serviceable Floors -->
+          <div>
+            <div class="sec-head">
+              <h2 id="t-sec-car-floors" class="sec-title">Per-Elevator Serviceable Floors</h2>
+              <div style="display:flex;gap:6px;">
+                <button id="btn-preset-all" class="link-btn">All</button>
+                <button id="btn-preset-split" class="link-btn">Low/High</button>
+                <button id="btn-preset-oddeven" class="link-btn">Odd/Even</button>
+              </div>
+            </div>
+            <div id="car-floor-list" class="subcard pad-md stack-sm"></div>
+          </div>
+
+          <!-- Per-Floor Usage & Occupants -->
+          <div>
+            <div class="sec-head">
+              <h2 id="t-sec-floor-meta" class="sec-title">Per-Floor Usage &amp; Occupants</h2>
+              <span id="total-occ-label" class="mono" style="color:var(--link);font-weight:600;">Total 0</span>
+            </div>
+            <div class="subcard pad-md stack-sm">
+              <div class="row-between">
+                <span id="t-tpl-lbl" class="muted">Building Template</span>
+                <div style="display:flex;gap:5px;">
+                  <button data-tpl="office" class="btn btn-sm tpl-btn">Office</button>
+                  <button data-tpl="mixed" class="btn btn-sm tpl-btn">Mixed-Use</button>
+                  <button data-tpl="residential" class="btn btn-sm tpl-btn">Residential</button>
+                </div>
+              </div>
+              <div class="row-between muted" style="padding:0 6px;font-weight:600;">
+                <span id="t-col-floor">Floor</span>
+                <span id="t-col-usage">Floor Usage</span>
+                <span id="t-col-occ">Occupants</span>
+              </div>
+              <div id="floor-meta-list" class="stack-xs scroll-thin" style="max-height:320px;overflow-y:auto;padding-right:3px;"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tab 3: EXAONE AI -->
         <div id="panel-exaone" class="hidden tab-panel scroll-thin xs">
           <div class="subcard pad-md stack-sm">
             <div class="row-between">
@@ -438,7 +502,7 @@
               <span id="exaone-source-badge" class="muted">Not run</span>
             </div>
             <p id="exaone-summary" class="muted" style="margin:0;line-height:1.5;">
-              Sends current building height, basement depth, fleet specs, and live congestion telemetry to EXAONE to synthesize optimal dispatch weights, idle pre-positioning floors, and express split policies—then verifies exact gains via a same-seed A/B simulation.
+              Sends building height, emergency cars, per-car floor restrictions, per-floor usage &amp; occupancy, and live congestion telemetry to EXAONE to synthesize optimal dispatch weights and idle staging—verified via same-seed A/B simulation.
             </p>
             <div id="exaone-ab-wrap" class="hidden stack-sm">
               <div class="grid-3 mono" style="text-align:center;">
@@ -458,19 +522,19 @@
             <summary id="t-ex-details" style="cursor:pointer;font-weight:600;">API Request Payload &amp; Vercel Proxy Guide</summary>
             <div class="stack-sm muted" style="margin-top:8px;">
               <p id="t-ex-guide" style="margin:0;line-height:1.5;">
-                When deployed on Vercel, <code class="mono">/api/exaone</code> automatically proxies requests to <code class="mono">https://api.exaone.ai/v1/chat/completions</code> without browser CORS errors. You can either paste your key above or set <code class="mono">EXAONE_API_KEY</code> in Vercel Environment Variables.
+                When deployed on Vercel, <code class="mono">/api/exaone</code> proxies requests to <code class="mono">https://api.exaone.ai/v1/chat/completions</code> without browser CORS errors. Paste your key above or set <code class="mono">EXAONE_API_KEY</code> in Vercel Environment Variables.
               </p>
               <pre id="exaone-payload-preview" class="pre-box mono scroll-thin">{ "status": "Run optimization to inspect the live EXAONE API JSON payload." }</pre>
             </div>
           </details>
         </div>
 
-        <!-- Tab 3: Heatmap & Log -->
+        <!-- Tab 4: Heatmap & Log -->
         <div id="panel-heatmap" class="hidden tab-panel scroll-thin xs">
           <div>
             <div class="sec-head">
               <h2 id="t-sec-heat" class="sec-title">Live Floor Demand Heatmap</h2>
-              <span id="t-heat-sub" class="muted">Above / Basement</span>
+              <span id="t-heat-sub" class="muted">Usage · Occupants · Wait</span>
             </div>
             <div id="heatmap-list" class="stack-xs scroll-thin" style="max-height:340px;overflow-y:auto;padding-right:3px;"></div>
           </div>
@@ -490,44 +554,73 @@
   'use strict';
 
   /* =========================================================
-     I18N DICTIONARY (Default: English 'en', Toggleable to 'ko')
+     1. I18N (Default: English 'en', Toggleable to 'ko') & USAGE CATALOG
      ========================================================= */
   let currentLang = 'en';
+
+  const FLOOR_USAGES = {
+    parking:     { en: 'Parking',           ko: '지하주차장',    defOcc: 10, hex: '#64748b', light: [0.70,0.74,0.79], dark: [0.18,0.22,0.28] },
+    lobby:       { en: 'Main Lobby',        ko: '메인 로비',     defOcc: 20, hex: '#f59e0b', light: [0.96,0.92,0.82], dark: [0.36,0.32,0.25] },
+    office:      { en: 'Office',            ko: '오피스',        defOcc: 60, hex: '#3b82f6', light: [0.88,0.90,0.94], dark: [0.23,0.28,0.35] },
+    retail:      { en: 'Retail / Shops',    ko: '상가·편의',     defOcc: 45, hex: '#14b8a6', light: [0.81,0.92,0.90], dark: [0.16,0.31,0.31] },
+    restaurant:  { en: 'Cafeteria / Dining',ko: '식당·라운지',   defOcc: 50, hex: '#f97316', light: [0.95,0.87,0.78], dark: [0.35,0.24,0.18] },
+    residential: { en: 'Residential',       ko: '주거·오피스텔', defOcc: 35, hex: '#6366f1', light: [0.87,0.87,0.95], dark: [0.24,0.24,0.36] },
+    executive:   { en: 'Executive / VIP',   ko: '임원·VIP층',    defOcc: 15, hex: '#eab308', light: [0.95,0.91,0.78], dark: [0.35,0.31,0.19] },
+    mechanical:  { en: 'Mechanical / Refuge',ko: '기계·피난층',  defOcc: 0,  hex: '#475569', light: [0.58,0.61,0.65], dark: [0.14,0.16,0.20] }
+  };
+  const USAGE_KEYS = Object.keys(FLOOR_USAGES);
+
   const I18N = {
     en: {
       title: '3D Elevator Simulator · EXAONE AI',
-      subtitle: 'Above-ground & underground building height controls, multi-car algorithms & EXAONE API efficiency optimization',
+      subtitle: 'Building height, emergency elevators, per-car floor zones, floor usage & occupancy, and EXAONE AI optimization',
       pause: 'Pause', resume: 'Resume', reset: 'Reset',
+      emBtnOff: 'Emergency Mode', emBtnOn: 'Stop Emergency',
+      emAlert: 'EMERGENCY RESCUE ACTIVE · Passenger Cars Recalled to 1F',
+      emAlertNoCar: 'EMERGENCY MODE · No Emergency Elevator Installed!',
       themeLight: 'Light', themeDark: 'Dark',
       camOverview: 'Overview', camLobby: 'Lobby 1F', camBasement: 'Basement', camFront: 'Front Cutaway', camAuto: 'Auto-Orbit',
       hint: 'Drag: 3D Orbit · Right-Drag/Shift: Pan · Scroll: Zoom',
-      legUp: 'Up', legDown: 'Down', legDoors: 'Boarding', legLong: 'Long Wait',
+      legUp: 'Up', legDown: 'Down', legDoors: 'Boarding', legEm: 'Emergency Car',
       manualLbl: 'Manual Call', dispatch: 'Dispatch', burstUp: 'Morning Rush +15', burstDown: 'Evening Rush +15',
       paxUnit: n => `${n} pax`,
       kpiWait: 'Avg Wait', kpiMax: 'Max Wait', kpiRide: 'Avg Ride', kpiServed: 'Served / Waiting', kpiEnergy: 'Energy / Pax',
-      trendTitle: 'Live Avg Wait Trend', trendNote: 'Dashed line = algorithm change',
-      fleetTitle: 'Elevator Fleet Status', fleetActive: n => `${n} active`,
-      tabConfig: 'Building & Algo', tabExaone: 'EXAONE AI', tabHeatmap: 'Floors & Log',
+      trendTitle: 'Live Avg Wait Trend', trendNote: 'Dashed line = algorithm / mode change',
+      fleetTitle: 'Elevator Fleet Status',
+      fleetSummary: (p, e) => e > 0 ? `${p} std + ${e} EM` : `${p} active`,
+      tabConfig: 'Building', tabZones: 'Cars & Floors', tabExaone: 'EXAONE AI', tabHeatmap: 'Heatmap',
       secBldg: 'Building Above & Underground Height',
       totalH: m => `Total ${m}m`,
       lblAbove: 'Above-Ground Floors (1F ~ Top)', valAbove: (n, m) => `${n}F (${m}m)`,
       lblBase: 'Basement Floors (B1 ~ Bottom)', valBase: (n, m) => n > 0 ? `${n}F (-${m}m)` : 'None (0m)',
       lblFh: 'Floor-to-Floor Height',
-      secFleet: 'Elevator Fleet & Specs',
-      lblCount: 'Number of Elevators', valCount: n => `${n} ${n === 1 ? 'car' : 'cars'}`,
+      secFleet: 'Elevator Fleet & Emergency Cars',
+      lblCount: 'Passenger Cars', lblEmCount: 'Emergency Cars',
+      lblEmMode: 'Emergency Car Normal Mode',
+      emModeAssist: 'Assist All Floors', emModeStandby: 'Standby at 1F Only',
       lblSpeed: 'Max Speed', lblCap: 'Capacity',
       secTraffic: 'Passenger Traffic Pattern',
-      trM1: 'Morning Rush', trM2: '1F/B → Upper',
-      trE1: 'Evening Rush', trE2: 'Upper → 1F/B',
-      trL1: 'Lunch Peak', trL2: 'Lobby + Inter-floor',
-      trB1: 'Balanced', trB2: 'Uniform Random',
+      trM1: 'Morning Rush', trM2: 'Lobby/Parking → Work',
+      trE1: 'Evening Rush', trE2: 'Upper → Lobby/Parking',
+      trL1: 'Lunch Peak', trL2: 'Cafeteria + Lobby',
+      trB1: 'Balanced', trB2: 'Population-Weighted',
       lblRate: 'Arrival Rate', valRate: n => `${n} pax/min`,
       secAlgo: 'Dispatch Algorithm', benchBtn: 'Benchmark All 6',
       benchTitle: '3-Min Seeded Benchmark Comparison', close: 'Close',
-      activeTag: 'ACTIVE',
-      badgeBldg: (a, ah, b, bh) => `Above ${a}F (${ah}m) · Basement ${b > 0 ? 'B' + b + ' (-' + bh + 'm)' : 'None'}`,
-      badgeAlgo: id => `Algorithm: ${id}`,
-      stateUp: 'Rising', stateDown: 'Descending', stateIdle: 'Idle', stateDoors: 'Boarding',
+      activeTag: 'ACTIVE', emTag: 'EMERGENCY',
+      badgeBldg: (a, ah, b, bh) => `Above ${a}F (${ah}m) · Base ${b > 0 ? 'B' + b + ' (-' + bh + 'm)' : 'None'}`,
+      badgeAlgo: id => `Algo: ${id}`,
+      badgePop: n => `Occupants: ${n.toLocaleString()}`,
+      stateUp: 'Rising', stateDown: 'Descending', stateIdle: 'Idle', stateDoors: 'Boarding', stateRecall: '1F Fire Recall', stateRescue: 'RESCUE', stateStandby: 'EM Standby',
+      secCarFloors: 'Per-Elevator Serviceable Floors',
+      presetAll: 'All', presetSplit: 'Low/High', presetOddEven: 'Odd/Even',
+      carPresets: { all: 'All Floors', low: 'Low Zone', high: 'High Zone (+1F)', odd: 'Odd (+1F)', even: 'Even (+1F)', custom: 'Custom' },
+      floorsCount: (n, tot) => `${n}/${tot}F`,
+      editFloors: 'Floors',
+      secFloorMeta: 'Per-Floor Usage & Occupants',
+      totalOcc: n => `Total ${n.toLocaleString()} pax`,
+      tplLbl: 'Building Template', tplOffice: 'Office', tplMixed: 'Mixed-Use', tplRes: 'Residential',
+      colFloor: 'Floor', colUsage: 'Floor Usage', colOcc: 'Occupants',
       exCfg: 'EXAONE API Configuration', exIdle: 'Idle',
       exUrl: 'API Endpoint (OpenAI-compatible / Vercel Proxy)',
       exModel: 'Model ID', exEffort: 'Reasoning Effort',
@@ -536,14 +629,14 @@
       exBtnApi: 'Analyze & Optimize via EXAONE API',
       exBtnLocal: 'Run Local AI Policy Search (No API Key Needed)',
       exRes: 'AI Efficiency Diagnosis & A/B Verification', exNotRun: 'Not run',
-      exDefaultSummary: 'Sends current building height, basement depth, fleet specs, and live congestion telemetry to EXAONE to synthesize optimal dispatch weights, idle pre-positioning floors, and express split policies—then verifies exact gains via a same-seed A/B simulation.',
+      exDefaultSummary: 'Sends building height, emergency cars, per-car floor restrictions, per-floor usage & occupancy, and live congestion telemetry to EXAONE to synthesize optimal dispatch weights and idle staging—verified via same-seed A/B simulation.',
       abWait: 'Avg Wait', abMax: 'Max Wait', abEnergy: 'Energy/Pax',
       applyPolicy: 'Apply EXAONE AI Policy Live', revertPolicy: 'Revert',
       exDetails: 'API Request Payload & Vercel Proxy Guide',
-      exGuide: 'When deployed on Vercel, /api/exaone automatically proxies requests to https://api.exaone.ai/v1/chat/completions without browser CORS errors. You can paste your key above or set EXAONE_API_KEY in Vercel Environment Variables.',
-      secHeat: 'Live Floor Demand Heatmap', heatSub: 'Above / Basement',
+      exGuide: 'When deployed on Vercel, /api/exaone proxies requests to https://api.exaone.ai/v1/chat/completions without CORS errors. Paste your key above or set EXAONE_API_KEY in Vercel Environment Variables.',
+      secHeat: 'Live Floor Demand Heatmap', heatSub: 'Usage · Occupants · Wait',
       secLog: 'Dispatch Event Log', clear: 'Clear',
-      waitLbl: (w, t) => `Wait ${w} · ${t}`,
+      waitLbl: (w, t) => `W:${w} · ${t}`,
       noLogs: 'No dispatch events recorded yet.',
       benchRow: (w, mx, e) => `Wait ${w}s · Max ${mx}s · ${e}Wh`,
       paramBaseline: 'Baseline', paramPark: 'Idle Pre-Position Floors', paramSplit: 'High-Rise Express Split',
@@ -551,69 +644,87 @@
       statusCalling: 'Calling EXAONE API...', statusOk: 'EXAONE API Connected',
       statusLocalDone: 'Local Optimizer Done', statusApplied: 'AI Policy Active',
       statusNoKey: 'No Key → Local AI Search', statusFallback: 'API Error → Local Fallback',
-      srcLocal: 'Local Multi-Objective AI Search',
-      srcNoKey: 'Local AI Search (No API Key)',
-      srcFallback: 'Local AI Fallback (API Error)',
+      srcLocal: 'Local Multi-Objective AI Search', srcNoKey: 'Local AI Search (No Key)', srcFallback: 'Local AI Fallback (API Error)',
       logStop: (name, fl, ex, bo, cur, cap) => `${name} · ${fl} stop (out ${ex} / in ${bo}, load ${cur}/${cap})`,
       logAlgo: name => `Algorithm switched → ${name}`,
       logTraffic: name => `Traffic pattern → ${name}`,
       logManual: (f, t, n) => `Manual call: ${f} → ${t} (${n} pax)`,
-      logBurstUp: 'Morning rush burst: +15 passengers spawned at lobby/basement',
-      logBurstDown: 'Evening rush burst: +15 passengers spawned at upper floors',
+      logTransfer: (f, m, t) => `Transfer routed: ${f} → ${m} (transfer) → ${t}`,
+      logNoService: (f, t) => `No elevator serves route ${f} → ${t} (check Cars & Floors)`,
+      logEmOn: n => `EMERGENCY MODE ACTIVATED: Passenger cars recalled to 1F, ${n} emergency car(s) on rescue duty.`,
+      logEmOff: 'Emergency Mode deactivated. Normal dispatch resumed.',
+      logBurstUp: 'Morning rush burst: +15 passengers spawned by floor occupancy',
+      logBurstDown: 'Evening rush burst: +15 passengers spawned by floor occupancy',
       logAiApplied: 'Applied EXAONE AI optimized dispatch policy live.',
       logReverted: a => `Reverted to previous algorithm (${a}).`,
       logExaoneDone: m => `EXAONE API (${m}) efficiency analysis complete.`,
       algos: {
-        SCAN: { name: 'SCAN (Classic Elevator)', desc: 'Sweeps all the way to top & bottom boundaries before reversing direction.' },
+        SCAN: { name: 'SCAN (Classic Elevator)', desc: 'Sweeps all the way to serviceable top & bottom boundaries before reversing.' },
         LOOK: { name: 'LOOK (Smart Scan)', desc: 'Reverses immediately after serving the furthest pending call in its direction.' },
-        NEAREST: { name: 'Nearest Car (Min ETA)', desc: 'Dispatches each hall call to the car with the shortest estimated arrival time.' },
-        ZONING: { name: 'Zone Split (Basement / Low / High)', desc: 'Partitions floors into dedicated zones to cut intermediate stops and cross-travel.' },
-        DCS: { name: 'Destination Dispatch (DCS)', desc: 'Groups passengers with matching destination floors into the same car.' },
-        EXAONE_AI: { name: 'EXAONE AI Adaptive', desc: 'Applies EXAONE-tuned multi-objective dispatch weights, idle pre-positioning & express split.' }
+        NEAREST: { name: 'Nearest Car (Min ETA)', desc: 'Dispatches each hall call to the eligible car with the shortest ETA.' },
+        ZONING: { name: 'Zone Split (Floor Partition)', desc: 'Partitions floors into dedicated zones while respecting per-car floor limits.' },
+        DCS: { name: 'Destination Dispatch (DCS)', desc: 'Groups passengers with matching destinations into the same eligible car.' },
+        EXAONE_AI: { name: 'EXAONE AI Adaptive', desc: 'Applies EXAONE-tuned multi-objective weights, floor-usage staging & express split.' }
       },
-      localSummary: (a, b, c, patName, stratName, baseAlgo) =>
-        `Evaluated 4 candidate policies for this ${a}F / B${b} building (${c} cars, ${patName}). "${stratName}" achieved the best combined reduction in wait time and energy vs ${baseAlgo}.`,
+      localSummary: (a, b, c, em, occ, patName, stratName, baseAlgo) =>
+        `Evaluated 4 policies for ${a}F/B${b} (${c} std + ${em} EM, ${occ.toLocaleString()} occupants, ${patName}). "${stratName}" delivered the best wait & energy reduction vs ${baseAlgo}.`,
       stratNames: [
-        'Lobby/Basement Pre-Positioning + Destination Clustering',
-        'Upper-Floor Idle Staging + High-Rise Express Split',
+        'Lobby/Parking Pre-Positioning + Destination Clustering',
+        'High-Occupancy Upper Staging + Express Split',
         'Bidirectional Balanced Control + Anti-Starvation',
         'Eco Low-Stop Clustering Policy'
       ]
     },
     ko: {
       title: '3D 엘리베이터 시뮬레이터 · EXAONE AI',
-      subtitle: '지상·지하 빌딩 높이 제어, 다중 호기 배차 알고리즘 비교 및 EXAONE API 효율 최적화',
+      subtitle: '지상·지하 높이, 비상용 엘리베이터, 호기별 운행층, 층별 용도·상주인원 설정 및 EXAONE AI 최적화',
       pause: '일시정지', resume: '재개', reset: '초기화',
+      emBtnOff: '비상/화재 운전', emBtnOn: '비상 운전 해제',
+      emAlert: '비상/화재 운전 가동중 · 일반 호기 1F 피난 복귀',
+      emAlertNoCar: '비상 운전 가동중 · 설치된 비상용 엘리베이터가 없습니다!',
       themeLight: '라이트', themeDark: '다크',
       camOverview: '전체', camLobby: '로비 1F', camBasement: '지하층', camFront: '정면 단면', camAuto: '자동회전',
       hint: '드래그: 3D 회전 · 우클릭/Shift+드래그: 이동 · 휠: 확대/축소',
-      legUp: '상승', legDown: '하강', legDoors: '승하차', legLong: '장기대기',
+      legUp: '상승', legDown: '하강', legDoors: '승하차', legEm: '비상용 엘베',
       manualLbl: '수동 호출', dispatch: '호출 생성', burstUp: '출근 러시 +15명', burstDown: '퇴근 러시 +15명',
       paxUnit: n => `${n}명`,
       kpiWait: '평균 대기시간', kpiMax: '최대 대기시간', kpiRide: '평균 탑승시간', kpiServed: '완료 / 대기 승객', kpiEnergy: '에너지 / 인당',
-      trendTitle: '실시간 평균 대기시간 추이', trendNote: '점선 = 알고리즘 변경 시점',
-      fleetTitle: '호기별 실시간 운행 상태', fleetActive: n => `${n}대 가동중`,
-      tabConfig: '빌딩 · 알고리즘', tabExaone: 'EXAONE AI 최적화', tabHeatmap: '층별 분석 · 로그',
+      trendTitle: '실시간 평균 대기시간 추이', trendNote: '점선 = 알고리즘·모드 변경',
+      fleetTitle: '호기별 실시간 운행 상태',
+      fleetSummary: (p, e) => e > 0 ? `일반 ${p}대 + 비상 ${e}대` : `${p}대 가동중`,
+      tabConfig: '빌딩 · 배차', tabZones: '호기 · 층설정', tabExaone: 'EXAONE AI', tabHeatmap: '혼잡 · 로그',
       secBldg: '빌딩 지상 · 지하 높이 설정',
       totalH: m => `총 연직 ${m}m`,
       lblAbove: '지상 층수 (1F ~ 최고층)', valAbove: (n, m) => `${n}층 (${m}m)`,
       lblBase: '지하 층수 (B1 ~ 최하층)', valBase: (n, m) => n > 0 ? `${n}층 (-${m}m)` : '없음 (0m)',
       lblFh: '층고 (Floor-to-Floor 높이)',
-      secFleet: '엘리베이터 대수 · 사양',
-      lblCount: '엘리베이터 대수', valCount: n => `${n}대`,
+      secFleet: '엘리베이터 대수 · 비상용 엘리베이터',
+      lblCount: '일반 승객용', lblEmCount: '비상용 엘베',
+      lblEmMode: '비상용 평상시 운행 모드',
+      emModeAssist: '전층 일반·화물 보조 운행', emModeStandby: '1F 비상 대기 전용',
       lblSpeed: '최고 속도', lblCap: '대당 정원',
-      secTraffic: '승객 교통 패턴',
-      trM1: '출근 러시', trM2: '1F·지하 → 상층',
-      trE1: '퇴근 러시', trE2: '상층 → 1F·지하',
-      trL1: '점심 피크', trL2: '로비·층간 혼재',
-      trB1: '균등 분산', trB2: '전 층 무작위',
+      secTraffic: '승객 교통 패턴 (용도·인원 반영)',
+      trM1: '출근 러시', trM2: '로비·주차 → 오피스',
+      trE1: '퇴근 러시', trE2: '상층 → 로비·주차',
+      trL1: '점심 피크', trL2: '식당층·로비 집중',
+      trB1: '균등 분산', trB2: '상주인원 비례 이동',
       lblRate: '승객 발생 빈도', valRate: n => `분당 ${n}명`,
       secAlgo: '엘리베이터 배차 알고리즘', benchBtn: '6종 동일조건 벤치마크',
       benchTitle: '동일 승객 시드 3분 시뮬레이션 비교', close: '닫기',
-      activeTag: '활성',
+      activeTag: '활성', emTag: '비상용',
       badgeBldg: (a, ah, b, bh) => `지상 ${a}F (${ah}m) · 지하 ${b > 0 ? 'B' + b + ' (-' + bh + 'm)' : '없음'}`,
       badgeAlgo: id => `알고리즘: ${id}`,
-      stateUp: '상승중', stateDown: '하강중', stateIdle: '대기', stateDoors: '승하차',
+      badgePop: n => `상주인원: ${n.toLocaleString()}명`,
+      stateUp: '상승중', stateDown: '하강중', stateIdle: '대기', stateDoors: '승하차', stateRecall: '1F 화재복귀', stateRescue: '비상구조', stateStandby: '비상대기',
+      secCarFloors: '호기별 이동 가능 층 설정',
+      presetAll: '전층', presetSplit: '저·고층 분할', presetOddEven: '홀·짝수층',
+      carPresets: { all: '전층 운행', low: '저층부 전용', high: '고층부 (+1F)', odd: '홀수층 (+1F)', even: '짝수층 (+1F)', custom: '직접 선택' },
+      floorsCount: (n, tot) => `${n}/${tot}층`,
+      editFloors: '층 선택',
+      secFloorMeta: '층별 용도 · 상주인원 설정',
+      totalOcc: n => `총 ${n.toLocaleString()}명`,
+      tplLbl: '빌딩 용도 프리셋', tplOffice: '오피스', tplMixed: '주상복합', tplRes: '주거타워',
+      colFloor: '층', colUsage: '층별 용도', colOcc: '상주인원',
       exCfg: 'EXAONE API 연동 설정', exIdle: '대기중',
       exUrl: 'API 엔드포인트 (OpenAI 호환 / Vercel 프록시)',
       exModel: '모델 ID', exEffort: '추론 강도 (reasoning_effort)',
@@ -622,12 +733,12 @@
       exBtnApi: 'EXAONE API로 실시간 효율 분석 및 최적화',
       exBtnLocal: 'API 키 없이 로컬 AI 탐색 최적화 체험 (A/B 검증)',
       exRes: 'AI 효율성 진단 및 A/B 검증 결과', exNotRun: '미실행',
-      exDefaultSummary: '현재 빌딩 층수·지하 깊이·대수·교통 패턴 데이터를 EXAONE 모델에 전달해 대기시간과 이동 에너지를 줄이는 배차 가중치, 유휴 대기층 배치, 급행 분리층을 자동 산출하고 동일 시드 A/B 시뮬레이션으로 개선율을 검증합니다.',
+      exDefaultSummary: '현재 빌딩의 지상·지하 높이, 비상용 호기, 호기별 운행 가능 층 제약, 층별 용도 및 상주인원 분포를 EXAONE 모델에 전달해 최적 배차 정책을 산출하고 동일 시드 A/B 시뮬레이션으로 개선율을 검증합니다.',
       abWait: '평균 대기', abMax: '최대 대기', abEnergy: '에너지 효율',
       applyPolicy: 'EXAONE AI 정책 실시간 적용', revertPolicy: '이전 복원',
       exDetails: 'API 요청 페이로드 & Vercel 프록시 안내',
       exGuide: 'Vercel 배포 시 /api/exaone 서버리스 함수가 https://api.exaone.ai/v1/chat/completions로 CORS 오류 없이 자동 중계합니다. 위 입력란에 키를 넣거나 Vercel 환경변수 EXAONE_API_KEY를 설정하세요.',
-      secHeat: '층별 실시간 대기 · 호출 히트맵', heatSub: '지상 / 지하',
+      secHeat: '층별 실시간 대기 · 호출 히트맵', heatSub: '용도 · 상주인원 · 대기',
       secLog: '배차 이벤트 로그', clear: '지우기',
       waitLbl: (w, t) => `대기 ${w} · ${t}`,
       noLogs: '아직 기록된 배차 이벤트가 없습니다.',
@@ -637,31 +748,33 @@
       statusCalling: 'EXAONE API 호출중...', statusOk: 'EXAONE API 연결 성공',
       statusLocalDone: '로컬 최적화 완료', statusApplied: 'AI 정책 적용중',
       statusNoKey: 'API 키 미입력 → 로컬 탐색', statusFallback: 'API 오류 → 로컬 폴백',
-      srcLocal: '로컬 다목적 AI 탐색',
-      srcNoKey: '로컬 AI 탐색 (API 키 미입력)',
-      srcFallback: '로컬 AI 폴백 (API 오류)',
+      srcLocal: '로컬 다목적 AI 탐색', srcNoKey: '로컬 AI 탐색 (API 키 미입력)', srcFallback: '로컬 AI 폴백 (API 오류)',
       logStop: (name, fl, ex, bo, cur, cap) => `${name} · ${fl} 정차 (하차 ${ex} / 승차 ${bo}, 탑승 ${cur}/${cap})`,
       logAlgo: name => `알고리즘 변경 → ${name}`,
       logTraffic: name => `교통 패턴 변경 → ${name}`,
       logManual: (f, t, n) => `수동 호출: ${f} → ${t} (${n}명)`,
-      logBurstUp: '로비/지하 출근 러시 승객 15명 일괄 호출',
-      logBurstDown: '상층 퇴근 러시 승객 15명 일괄 호출',
+      logTransfer: (f, m, t) => `환승 배차: ${f} → ${m}(환승) → ${t}`,
+      logNoService: (f, t) => `운행 가능 호기 없음: ${f} → ${t} (호기·층설정 확인)`,
+      logEmOn: n => `비상/화재 운전 가동: 일반 호기 1F 피난 복귀, 비상용 ${n}대 구조 투입.`,
+      logEmOff: '비상/화재 운전 해제. 일반 배차 운전으로 복귀했습니다.',
+      logBurstUp: '상주인원 기반 출근 러시 승객 15명 일괄 호출',
+      logBurstDown: '상주인원 기반 퇴근 러시 승객 15명 일괄 호출',
       logAiApplied: 'EXAONE AI 최적화 정책을 실시간 시뮬레이션에 적용했습니다.',
       logReverted: a => `이전 알고리즘(${a})으로 복원했습니다.`,
       logExaoneDone: m => `EXAONE API(${m}) 효율 분석 완료`,
       algos: {
-        SCAN: { name: 'SCAN (기본 엘리베이터)', desc: '최상층·최하층 끝까지 왕복하며 경로상 호출을 순차 처리합니다.' },
+        SCAN: { name: 'SCAN (기본 엘리베이터)', desc: '호기별 운행 가능 최상·최하층까지 왕복하며 순차 처리합니다.' },
         LOOK: { name: 'LOOK (개선 스캔)', desc: '진행 방향의 마지막 요청 층까지만 이동 후 즉시 방향을 전환합니다.' },
-        NEAREST: { name: 'Nearest Car (최단 ETA)', desc: '호출 시점에 예상 도착 시간이 가장 짧은 호기에 즉시 배차합니다.' },
-        ZONING: { name: 'Zone Split (지하·저층·고층 분할)', desc: '엘리베이터를 구간별 전담 존으로 나누어 정차 횟수와 교차 이동을 줄입니다.' },
-        DCS: { name: 'Destination Dispatch (목적층 군관리)', desc: '유사한 목적층 승객을 같은 호기로 묶어 배차하는 고층 빌딩 군관리 방식입니다.' },
-        EXAONE_AI: { name: 'EXAONE AI Adaptive (AI 최적화)', desc: 'EXAONE API가 산출한 다목적 비용 가중치·유휴 선제배치·급행분리 정책을 실시간 적용합니다.' }
+        NEAREST: { name: 'Nearest Car (최단 ETA)', desc: '운행 가능한 호기 중 예상 도착 시간이 가장 짧은 호기에 배차합니다.' },
+        ZONING: { name: 'Zone Split (존 분할)', desc: '호기별 운행 가능 층 제약을 준수하면서 구간별 전담 존으로 분산 배차합니다.' },
+        DCS: { name: 'Destination Dispatch (목적층 군관리)', desc: '유사한 목적층 승객을 같은 운행 가능 호기로 묶어 배차합니다.' },
+        EXAONE_AI: { name: 'EXAONE AI Adaptive (AI 최적화)', desc: '층별 용도·상주인원·호기 제약을 반영한 EXAONE AI 최적화 정책을 적용합니다.' }
       },
-      localSummary: (a, b, c, patName, stratName, baseAlgo) =>
-        `현재 빌딩(지상 ${a}F / 지하 ${b}층, ${c}대) '${patName}' 패턴 분석 결과, 「${stratName}」 정책이 기존 ${baseAlgo} 대비 대기시간과 에너지를 가장 크게 개선했습니다.`,
+      localSummary: (a, b, c, em, occ, patName, stratName, baseAlgo) =>
+        `지상 ${a}F/지하 B${b}(일반 ${c}대 + 비상 ${em}대, 상주 ${occ.toLocaleString()}명, '${patName}') 분석 결과 「${stratName}」 정책이 기존 ${baseAlgo} 대비 대기시간과 에너지를 가장 크게 절감했습니다.`,
       stratNames: [
-        '로비·지하 선제 배치 + 목적층 클러스터링',
-        '상층 분산 선제 대기 + 급행 구간 분리',
+        '로비·주차장 선제 배치 + 목적층 클러스터링',
+        '고밀도 상주층 선제 대기 + 급행 구간 분리',
         '양방향 균형 군관리 + 장기대기 방지',
         '에너지 절감형 저정차 클러스터 정책'
       ]
@@ -669,6 +782,9 @@
   };
   const T = () => I18N[currentLang];
 
+  /* =========================================================
+     2. SIMULATION ENGINE (Emergency Cars, Per-Car Floors, Floor Usage & Occupants)
+     ========================================================= */
   function mulberry32(seed) {
     let a = seed >>> 0;
     return function() {
@@ -688,22 +804,121 @@
     doorDwellScale: 0.88, idleParkingRatios: [0.0, 0.35, 0.7], rebalanceIdle: true
   };
 
+  function buildDefaultFloorMeta(aboveFloors, basementFloors, template = 'office', existingByRel = null) {
+    const total = aboveFloors + basementFloors;
+    const g = basementFloors;
+    const meta = [];
+    for (let lvl = 0; lvl < total; lvl++) {
+      const rel = lvl - g; // <0 basement, 0 = 1F, >0 above
+      if (existingByRel && existingByRel.has(rel)) {
+        meta.push({ ...existingByRel.get(rel) });
+        continue;
+      }
+      let usage = 'office';
+      if (rel < 0) usage = 'parking';
+      else if (rel === 0) usage = 'lobby';
+      else if (template === 'residential') {
+        if (rel === 1 && aboveFloors >= 5) usage = 'retail';
+        else if (aboveFloors >= 16 && rel === Math.floor(aboveFloors / 2)) usage = 'mechanical';
+        else usage = 'residential';
+      } else if (template === 'mixed') {
+        if (rel === 1 && aboveFloors >= 5) usage = 'retail';
+        else if (rel === 2 && aboveFloors >= 7) usage = 'restaurant';
+        else if (aboveFloors >= 16 && rel === Math.floor(aboveFloors / 2)) usage = 'mechanical';
+        else if (rel === aboveFloors - 1 && aboveFloors >= 6) usage = 'executive';
+        else usage = rel < Math.ceil(aboveFloors * 0.52) ? 'office' : 'residential';
+      } else {
+        if (rel === 1 && aboveFloors >= 5) usage = 'retail';
+        else if (rel === 2 && aboveFloors >= 8) usage = 'restaurant';
+        else if (aboveFloors >= 16 && rel === Math.floor(aboveFloors / 2)) usage = 'mechanical';
+        else if (rel === aboveFloors - 1 && aboveFloors >= 6) usage = 'executive';
+        else usage = 'office';
+      }
+      meta.push({ usage, occupants: FLOOR_USAGES[usage].defOcc });
+    }
+    return meta;
+  }
+
+  function makeAllowedSetForPreset(preset, totalFloors, groundIdx) {
+    const set = new Set();
+    const above = totalFloors - groundIdx;
+    const mid = groundIdx + Math.max(1, Math.floor(above / 2));
+    for (let lvl = 0; lvl < totalFloors; lvl++) {
+      if (preset === 'all') set.add(lvl);
+      else if (preset === 'low') { if (lvl <= mid) set.add(lvl); }
+      else if (preset === 'high') { if (lvl === groundIdx || lvl >= mid) set.add(lvl); }
+      else if (preset === 'odd') {
+        const rel = lvl - groundIdx;
+        if (lvl === groundIdx || lvl < groundIdx || ((rel + 1) % 2 === 1)) set.add(lvl);
+      } else if (preset === 'even') {
+        const rel = lvl - groundIdx;
+        if (lvl === groundIdx || (rel > 0 && (rel + 1) % 2 === 0)) set.add(lvl);
+      } else set.add(lvl);
+    }
+    set.add(groundIdx);
+    return set;
+  }
+
   class ElevatorSimulation {
     constructor(config, seed = 42) {
       this.config = {
         aboveFloors: 15, basementFloors: 3, floorHeight: 3.6,
-        elevatorCount: 4, maxSpeed: 3.6, accel: 1.4, capacity: 12,
+        elevatorCount: 4, emergencyElevatorCount: 1, emergencyNormalMode: 'assist',
+        emergencyActive: false, buildingTemplate: 'office',
+        maxSpeed: 3.6, accel: 1.4, capacity: 12,
         trafficPattern: 'morning', arrivalRatePerMin: 36,
-        algorithm: 'LOOK', aiPolicy: { ...DEFAULT_AI_POLICY }, ...config
+        algorithm: 'LOOK', aiPolicy: { ...DEFAULT_AI_POLICY },
+        floorMeta: null, carConfigs: null,
+        ...config
       };
       this.rng = mulberry32(seed);
+      this.syncMetadata(false);
       this.reset();
     }
 
     get totalFloors() { return this.config.aboveFloors + this.config.basementFloors; }
     get groundIdx() { return this.config.basementFloors; }
+    get totalCars() { return this.config.elevatorCount + this.config.emergencyElevatorCount; }
     formatFloor(lvl) { const rel = lvl - this.groundIdx; return rel >= 0 ? `${rel + 1}F` : `B${-rel}`; }
     levelToY(lvl) { return (lvl - this.groundIdx) * this.config.floorHeight; }
+    getTotalOccupants() { return this.config.floorMeta.reduce((s, f) => s + (Number(f.occupants) || 0), 0); }
+
+    syncMetadata(preserveFloorEdits = true) {
+      const existingByRel = new Map();
+      if (preserveFloorEdits && Array.isArray(this.config.floorMeta) && this._prevGroundIdx !== undefined) {
+        this.config.floorMeta.forEach((fm, idx) => existingByRel.set(idx - this._prevGroundIdx, fm));
+      }
+      this.config.floorMeta = buildDefaultFloorMeta(
+        this.config.aboveFloors, this.config.basementFloors,
+        this.config.buildingTemplate, preserveFloorEdits ? existingByRel : null
+      );
+      this._prevGroundIdx = this.groundIdx;
+
+      const prevCarCfgs = Array.isArray(this.config.carConfigs) ? this.config.carConfigs : [];
+      const newCarCfgs = [];
+      for (let i = 0; i < this.config.elevatorCount; i++) {
+        const old = prevCarCfgs.find(c => !c.isEmergency && c.slot === i);
+        const preset = old ? old.preset : 'all';
+        let allowed;
+        if (old && preset === 'custom') {
+          allowed = new Set([...old.allowedFloors].filter(l => l >= 0 && l < this.totalFloors));
+          if (allowed.size === 0) allowed = makeAllowedSetForPreset('all', this.totalFloors, this.groundIdx);
+        } else {
+          allowed = makeAllowedSetForPreset(preset, this.totalFloors, this.groundIdx);
+        }
+        newCarCfgs.push({ slot: i, isEmergency: false, name: `E${i + 1}`, preset, allowedFloors: allowed });
+      }
+      for (let j = 0; j < this.config.emergencyElevatorCount; j++) {
+        const old = prevCarCfgs.find(c => c.isEmergency && c.slot === j);
+        const preset = old ? old.preset : 'all';
+        const allowed = (old && preset === 'custom')
+          ? new Set([...old.allowedFloors].filter(l => l >= 0 && l < this.totalFloors))
+          : makeAllowedSetForPreset(preset, this.totalFloors, this.groundIdx);
+        if (allowed.size === 0) allowed.add(this.groundIdx);
+        newCarCfgs.push({ slot: j, isEmergency: true, name: `EM${j + 1}`, preset, allowedFloors: allowed });
+      }
+      this.config.carConfigs = newCarCfgs;
+    }
 
     reset(seed) {
       if (seed !== undefined) this.rng = mulberry32(seed);
@@ -713,14 +928,20 @@
       this.floorDemandDown = new Array(this.totalFloors).fill(0);
       this.totalEnergyWh = 0; this.totalTravelMeters = 0; this.logs = [];
       this.elevators = [];
-      const count = this.config.elevatorCount;
-      for (let i = 0; i < count; i++) {
+
+      const cfgs = this.config.carConfigs;
+      for (let i = 0; i < cfgs.length; i++) {
+        const cc = cfgs[i];
         let initLvl = this.groundIdx;
-        if (count >= 3 && i > 0) {
-          initLvl = clamp(Math.round(this.groundIdx + (i / count) * (this.config.aboveFloors - 1) * 0.6), 0, this.totalFloors - 1);
+        if (!cc.isEmergency && this.config.elevatorCount >= 3 && i > 0) {
+          const allowedArr = Array.from(cc.allowedFloors).sort((a, b) => a - b);
+          const pickIdx = clamp(Math.round((i / this.config.elevatorCount) * (allowedArr.length - 1) * 0.65), 0, allowedArr.length - 1);
+          initLvl = allowedArr[pickIdx] ?? this.groundIdx;
         }
         this.elevators.push({
-          id: i, name: `E${i + 1}`, levelPos: initLvl, velocity: 0, dir: 0,
+          id: i, name: cc.name, isEmergency: cc.isEmergency,
+          allowedFloors: cc.allowedFloors, preset: cc.preset,
+          levelPos: initLvl, velocity: 0, dir: 0,
           state: 'IDLE', doorOpen: 0, stateTimer: 0, targetLevel: null,
           passengers: [], assignedCalls: new Set(), stops: new Set(),
           energyWh: 0, travelMeters: 0, aiDispatched: false, idleTimer: 0
@@ -733,49 +954,124 @@
       const n = this.elevators.length, tot = this.totalFloors;
       this.zones = [];
       for (let i = 0; i < n; i++) {
-        const lo = Math.floor((i * tot) / n);
-        const hi = Math.floor(((i + 1) * tot) / n) - 1;
+        const lo = Math.floor((i * tot) / n), hi = Math.floor(((i + 1) * tot) / n) - 1;
         this.zones.push([lo, Math.max(lo, hi)]);
+      }
+    }
+
+    carCanServe(car, lvl) {
+      if (this.config.emergencyActive) return car.isEmergency ? true : (lvl === this.groundIdx);
+      if (car.isEmergency && this.config.emergencyNormalMode === 'standby') return false;
+      return car.allowedFloors.has(lvl);
+    }
+
+    setEmergencyMode(active) {
+      this.config.emergencyActive = active;
+      if (active) {
+        // Recall passenger cars to 1F, redirect emergency cars to rescue all waiting passengers to 1F
+        for (const car of this.elevators) {
+          car.assignedCalls.clear();
+          if (!car.isEmergency) {
+            car.stops = new Set([this.groundIdx]);
+            car.targetLevel = this.groundIdx;
+            if (Math.abs(car.levelPos - this.groundIdx) > 0.05) {
+              car.state = 'MOVING'; car.doorOpen = 0;
+            }
+          }
+        }
+        for (const p of this.waiting) {
+          p.assignedCar = null;
+          p.to = this.groundIdx;
+          p.dir = p.to > p.from ? 1 : -1;
+          p.finalTo = null;
+          if (p.from !== this.groundIdx) this.assignCall(p);
+        }
+        this.addLog(T().logEmOn(this.config.emergencyElevatorCount));
+      } else {
+        for (const p of this.waiting) { p.assignedCar = null; this.assignCall(p); }
+        this.addLog(T().logEmOff);
       }
     }
 
     addLog(msg) {
       if (this.headless) return;
       this.logs.unshift({ t: this.time, msg });
-      if (this.logs.length > 80) this.logs.pop();
+      if (this.logs.length > 90) this.logs.pop();
+    }
+
+    pickWeightedFloor(weightFn) {
+      let total = 0;
+      const weights = new Array(this.totalFloors);
+      for (let lvl = 0; lvl < this.totalFloors; lvl++) {
+        const w = Math.max(0, weightFn(lvl, this.config.floorMeta[lvl]));
+        weights[lvl] = w; total += w;
+      }
+      if (total <= 0) return Math.floor(this.rng() * this.totalFloors);
+      let roll = this.rng() * total;
+      for (let lvl = 0; lvl < this.totalFloors; lvl++) {
+        roll -= weights[lvl];
+        if (roll <= 0) return lvl;
+      }
+      return this.totalFloors - 1;
     }
 
     sampleOriginDest() {
-      const tot = this.totalFloors, g = this.groundIdx, above = this.config.aboveFloors, base = this.config.basementFloors;
-      const pat = this.config.trafficPattern, r = this.rng;
-      const pickLobbyOrBase = () => (base === 0 || r() < 0.68 ? g : Math.floor(r() * base));
-      const pickUpper = () => (above <= 1 ? g : g + 1 + Math.floor(r() * (above - 1)));
-      const pickAny = () => Math.floor(r() * tot);
+      const pat = this.config.trafficPattern, g = this.groundIdx, r = this.rng;
+      const pickEntry = () => this.pickWeightedFloor((lvl, m) => {
+        if (m.usage === 'lobby') return 70;
+        if (m.usage === 'parking') return 18 + m.occupants * 0.4;
+        return 0;
+      });
+      const pickOccupiedUpper = () => this.pickWeightedFloor((lvl, m) => {
+        if (m.usage === 'mechanical' || m.usage === 'lobby' || m.usage === 'parking') return 0;
+        return Math.max(2, m.occupants);
+      });
+      const pickDiningOrEntry = () => this.pickWeightedFloor((lvl, m) => {
+        if (m.usage === 'restaurant') return 90 + m.occupants;
+        if (m.usage === 'lobby') return 55;
+        if (m.usage === 'retail') return 35;
+        return 0;
+      });
+      const pickAnyWeighted = () => this.pickWeightedFloor((lvl, m) => {
+        if (m.usage === 'mechanical') return 0;
+        if (m.usage === 'lobby') return 30 + m.occupants * 0.5;
+        return Math.max(3, m.occupants);
+      });
 
       let from = g, to = g;
       if (pat === 'morning') {
-        if (r() < 0.76) { from = pickLobbyOrBase(); to = pickUpper(); } else { from = pickAny(); to = pickAny(); }
+        if (r() < 0.76) { from = pickEntry(); to = pickOccupiedUpper(); }
+        else { from = pickAnyWeighted(); to = pickAnyWeighted(); }
       } else if (pat === 'evening') {
-        if (r() < 0.76) { from = pickUpper(); to = pickLobbyOrBase(); } else { from = pickAny(); to = pickAny(); }
+        if (r() < 0.76) { from = pickOccupiedUpper(); to = pickEntry(); }
+        else { from = pickAnyWeighted(); to = pickAnyWeighted(); }
       } else if (pat === 'lunch') {
         const p = r();
-        if (p < 0.38) { from = pickUpper(); to = pickLobbyOrBase(); }
-        else if (p < 0.76) { from = pickLobbyOrBase(); to = pickUpper(); }
-        else { from = pickAny(); to = pickAny(); }
-      } else { from = pickAny(); to = pickAny(); }
-      if (from === to) to = (from + 1 + Math.floor(r() * Math.max(1, tot - 1))) % tot;
+        if (p < 0.42) { from = pickOccupiedUpper(); to = pickDiningOrEntry(); }
+        else if (p < 0.82) { from = pickDiningOrEntry(); to = pickOccupiedUpper(); }
+        else { from = pickAnyWeighted(); to = pickAnyWeighted(); }
+      } else {
+        from = pickAnyWeighted(); to = pickAnyWeighted();
+      }
+      if (from === to) {
+        to = from === g ? pickOccupiedUpper() : g;
+        if (from === to) to = (from + 1) % this.totalFloors;
+      }
       return { from, to };
     }
 
-    spawnPassenger(from, to) {
+    spawnPassenger(from, to, isSecondLeg = false) {
       if (from === to) return null;
       from = clamp(from, 0, this.totalFloors - 1);
       to = clamp(to, 0, this.totalFloors - 1);
+      if (this.config.emergencyActive && to !== this.groundIdx) to = this.groundIdx;
+      if (from === to) return null;
+
       const dir = to > from ? 1 : -1;
       const p = {
-        id: this.nextPassengerId++, from, to, dir, spawnTime: this.time,
-        boardTime: null, arriveTime: null, assignedCar: null,
-        slotOffset: (this.rng() - 0.5) * 0.9, hue: dir > 0 ? 155 : 200
+        id: this.nextPassengerId++, from, to, finalTo: null, dir,
+        spawnTime: this.time, boardTime: null, arriveTime: null, assignedCar: null,
+        slotOffset: (this.rng() - 0.5) * 0.9, isTransferLeg: isSecondLeg
       };
       this.waiting.push(p);
       if (dir > 0) this.floorDemandUp[from]++; else this.floorDemandDown[from]++;
@@ -786,15 +1082,41 @@
     assignCall(p) {
       const algo = this.config.algorithm;
       let bestCar = null, bestScore = Infinity;
+
+      // 1. Direct eligible car serving BOTH p.from and p.to
       for (const car of this.elevators) {
+        if (!this.carCanServe(car, p.from) || !this.carCanServe(car, p.to)) continue;
         const score = this.scoreCarForPassenger(car, p, algo);
         if (score < bestScore) { bestScore = score; bestCar = car; }
       }
+
+      // 2. If no direct car exists, try a 2-leg transfer via 1F (or any shared transfer floor)
+      if (!bestCar && !this.config.emergencyActive && p.finalTo === null) {
+        const transferCandidates = [this.groundIdx];
+        for (let lvl = 0; lvl < this.totalFloors; lvl++) if (lvl !== this.groundIdx) transferCandidates.push(lvl);
+        for (const mid of transferCandidates) {
+          if (mid === p.from || mid === p.to) continue;
+          const leg1Cars = this.elevators.filter(c => this.carCanServe(c, p.from) && this.carCanServe(c, mid));
+          const leg2Exists = this.elevators.some(c => this.carCanServe(c, mid) && this.carCanServe(c, p.to));
+          if (leg1Cars.length > 0 && leg2Exists) {
+            p.finalTo = p.to; p.to = mid; p.dir = mid > p.from ? 1 : -1;
+            for (const car of leg1Cars) {
+              const s = this.scoreCarForPassenger(car, p, algo);
+              if (s < bestScore) { bestScore = s; bestCar = car; }
+            }
+            this.addLog(T().logTransfer(this.formatFloor(p.from), this.formatFloor(mid), this.formatFloor(p.finalTo)));
+            break;
+          }
+        }
+      }
+
       if (bestCar) {
         p.assignedCar = bestCar.id;
         bestCar.assignedCalls.add(p.id);
         bestCar.stops.add(p.from);
         bestCar.aiDispatched = (algo === 'EXAONE_AI');
+      } else if (!this.config.emergencyActive) {
+        this.addLog(T().logNoService(this.formatFloor(p.from), this.formatFloor(p.to)));
       }
     }
 
@@ -804,6 +1126,12 @@
       const fullPenalty = loadRatio >= 1.0 ? 80 : loadRatio >= 0.85 ? 25 : 0;
       const movingToward = car.dir === 0 || (car.dir > 0 && p.from >= car.levelPos - 0.15) || (car.dir < 0 && p.from <= car.levelPos + 0.15);
       const sameDir = car.dir === 0 || car.dir === p.dir;
+      // Slightly prefer regular passenger cars over emergency assist car when equal
+      const emSoftPenalty = (!this.config.emergencyActive && car.isEmergency) ? 3.5 : 0;
+
+      if (this.config.emergencyActive) {
+        return dist + car.stops.size * 1.2 + fullPenalty;
+      }
 
       if (algo === 'SCAN') {
         const span = this.totalFloors;
@@ -811,23 +1139,23 @@
         if (car.dir !== 0 && (!movingToward || !sameDir)) {
           cost = (car.dir > 0 ? (span - 1 - car.levelPos) : car.levelPos) + (car.dir > 0 ? (span - 1 - p.from) : p.from) + 4;
         }
-        return cost + car.stops.size * 1.2 + fullPenalty;
+        return cost + car.stops.size * 1.2 + fullPenalty + emSoftPenalty;
       }
       if (algo === 'LOOK') {
         let cost = dist;
         if (car.dir !== 0 && (!movingToward || !sameDir)) cost = dist * 2.1 + car.stops.size * 2.0 + 4;
-        return cost + car.stops.size * 1.4 + fullPenalty;
+        return cost + car.stops.size * 1.4 + fullPenalty + emSoftPenalty;
       }
       if (algo === 'NEAREST') {
         let cost = dist * 1.1;
         if (car.dir !== 0 && !movingToward) cost += 6 + dist * 0.9;
         if (car.dir !== 0 && !sameDir) cost += 4;
-        return cost + car.stops.size * 1.6 + loadRatio * 4 + fullPenalty;
+        return cost + car.stops.size * 1.6 + loadRatio * 4 + fullPenalty + emSoftPenalty;
       }
       if (algo === 'ZONING') {
         const [zlo, zhi] = this.zones[car.id] || [0, this.totalFloors - 1];
         const inZone = (p.to >= zlo && p.to <= zhi) || (p.from >= zlo && p.from <= zhi && p.from !== this.groundIdx);
-        let cost = dist * 1.0 + car.stops.size * 1.5 + loadRatio * 5 + fullPenalty;
+        let cost = dist * 1.0 + car.stops.size * 1.5 + loadRatio * 5 + fullPenalty + emSoftPenalty;
         if (!inZone) cost += 14;
         if (car.dir !== 0 && !movingToward) cost += 7;
         return cost;
@@ -844,14 +1172,14 @@
           }
         }
         const stopPen = car.stops.has(p.from) ? -3.0 : car.stops.size * 2.0;
-        let cost = dist * 0.95 + stopPen + loadRatio * 5.5 + fullPenalty - Math.min(bonus, 12);
+        let cost = dist * 0.95 + stopPen + loadRatio * 5.5 + fullPenalty + emSoftPenalty - Math.min(bonus, 12);
         if (car.dir !== 0 && (!movingToward || !sameDir)) cost += 9 + dist * 0.9;
         return cost;
       }
 
       const pol = this.config.aiPolicy || DEFAULT_AI_POLICY;
       const waitAge = Math.max(0, this.time - p.spawnTime);
-      let cost = dist * pol.wDistance;
+      let cost = dist * pol.wDistance + emSoftPenalty;
       if (car.dir !== 0 && (!movingToward || !sameDir)) cost += (5.0 + dist * 0.8) * pol.wDirectionPenalty;
       cost += loadRatio * 6.0 * pol.wLoadFactor + fullPenalty;
       cost += (car.stops.has(p.from) ? -2.8 : car.stops.size * pol.wStopPenalty);
@@ -868,10 +1196,10 @@
       }
       cost -= Math.min(clusterBonus, 6.0) * pol.wDestCluster;
 
-      if (this.elevators.length >= 4 && pol.expressSplitRatio > 0.1 && pol.expressSplitRatio < 0.95) {
+      if (this.config.elevatorCount >= 4 && !car.isEmergency && pol.expressSplitRatio > 0.1 && pol.expressSplitRatio < 0.95) {
         const splitLvl = this.groundIdx + Math.round(this.config.aboveFloors * pol.expressSplitRatio);
         const isHighTrip = p.to >= splitLvl || p.from >= splitLvl;
-        const isHighCar = car.id >= Math.floor(this.elevators.length / 2);
+        const isHighCar = car.id >= Math.floor(this.config.elevatorCount / 2);
         if (isHighTrip !== isHighCar) cost += 6.5;
       }
       if (waitAge > 18) cost += dist * pol.wWaitUrgency * Math.min(3, (waitAge - 18) / 12);
@@ -883,14 +1211,41 @@
       for (const p of this.waiting) {
         const curCar = this.elevators[p.assignedCar];
         const age = this.time - p.spawnTime;
-        if (!curCar || (algo === 'EXAONE_AI' && age > 22 && Math.abs(curCar.levelPos - p.from) > 4)) {
+        const invalid = !curCar || !this.carCanServe(curCar, p.from) || !this.carCanServe(curCar, p.to);
+        if (invalid || (algo === 'EXAONE_AI' && age > 22 && Math.abs(curCar.levelPos - p.from) > 4)) {
           if (curCar) curCar.assignedCalls.delete(p.id);
+          p.assignedCar = null;
           this.assignCall(p);
         }
       }
     }
 
     chooseNextTarget(car) {
+      // Fire Recall for regular passenger cars during Emergency Mode
+      if (this.config.emergencyActive && !car.isEmergency) {
+        car.stops = new Set([this.groundIdx]);
+        if (Math.abs(car.levelPos - this.groundIdx) > 0.05) {
+          car.dir = this.groundIdx > car.levelPos ? 1 : -1;
+          return this.groundIdx;
+        }
+        car.dir = 0;
+        return null;
+      }
+
+      // Emergency car in Standby mode returns to 1F when idle
+      if (!this.config.emergencyActive && car.isEmergency && this.config.emergencyNormalMode === 'standby') {
+        const stopSet = new Set();
+        for (const p of car.passengers) stopSet.add(p.to);
+        car.stops = stopSet;
+        if (stopSet.size === 0) {
+          if (Math.abs(car.levelPos - this.groundIdx) > 0.15) {
+            car.dir = this.groundIdx > car.levelPos ? 1 : -1;
+            return this.groundIdx;
+          }
+          car.dir = 0; return null;
+        }
+      }
+
       const algo = this.config.algorithm;
       const stopSet = new Set();
       for (const p of car.passengers) stopSet.add(p.to);
@@ -898,17 +1253,20 @@
       car.stops = stopSet;
 
       if (stopSet.size === 0) {
-        if (algo === 'EXAONE_AI' && this.config.aiPolicy.rebalanceIdle && car.idleTimer > 4.0) {
+        if (!this.config.emergencyActive && algo === 'EXAONE_AI' && this.config.aiPolicy.rebalanceIdle && car.idleTimer > 4.0) {
           const ratios = this.config.aiPolicy.idleParkingRatios || [0.0, 0.35, 0.7];
           const ratio = ratios[car.id % ratios.length] || 0;
-          const parkLvl = ratio < 0
+          let parkLvl = ratio < 0
             ? clamp(Math.round(this.groundIdx + ratio * this.config.basementFloors), 0, this.groundIdx)
             : clamp(Math.round(this.groundIdx + ratio * (this.config.aboveFloors - 1)), 0, this.totalFloors - 1);
-          if (Math.abs(car.levelPos - parkLvl) > 0.25) { car.dir = parkLvl > car.levelPos ? 1 : -1; return parkLvl; }
-        } else if (algo === 'ZONING' && car.idleTimer > 4.0) {
-          const [zlo, zhi] = this.zones[car.id] || [this.groundIdx, this.groundIdx];
-          const home = car.id === 0 ? this.groundIdx : Math.round((zlo + zhi) / 2);
-          if (Math.abs(car.levelPos - home) > 0.25) { car.dir = home > car.levelPos ? 1 : -1; return home; }
+          // Clamp parking floor to a floor this car is actually allowed to serve
+          if (!this.carCanServe(car, parkLvl)) {
+            const allowed = Array.from(car.allowedFloors);
+            if (allowed.length > 0) parkLvl = allowed.reduce((a, b) => Math.abs(b - parkLvl) < Math.abs(a - parkLvl) ? b : a);
+          }
+          if (this.carCanServe(car, parkLvl) && Math.abs(car.levelPos - parkLvl) > 0.25) {
+            car.dir = parkLvl > car.levelPos ? 1 : -1; return parkLvl;
+          }
         }
         car.dir = 0; return null;
       }
@@ -918,14 +1276,17 @@
       const aboveStops = stops.filter(s => s >= pos - 0.05);
       const belowStops = stops.filter(s => s <= pos + 0.05);
 
-      if (algo === 'SCAN') {
+      if (algo === 'SCAN' && !this.config.emergencyActive) {
+        const allowedArr = Array.from(car.allowedFloors);
+        const topAllowed = allowedArr.length ? Math.max(...allowedArr) : this.totalFloors - 1;
+        const botAllowed = allowedArr.length ? Math.min(...allowedArr) : 0;
         if (car.dir >= 0) {
           if (aboveStops.length > 0) { car.dir = 1; return aboveStops[0]; }
-          if (pos < this.totalFloors - 1 - 0.05 && car.dir === 1) return this.totalFloors - 1;
+          if (pos < topAllowed - 0.05 && car.dir === 1) return topAllowed;
           car.dir = -1; return belowStops.length > 0 ? belowStops[belowStops.length - 1] : stops[0];
         } else {
           if (belowStops.length > 0) { car.dir = -1; return belowStops[belowStops.length - 1]; }
-          if (pos > 0.05) return 0;
+          if (pos > botAllowed + 0.05) return botAllowed;
           car.dir = 1; return aboveStops.length > 0 ? aboveStops[0] : stops[stops.length - 1];
         }
       }
@@ -946,18 +1307,28 @@
 
     handleStopArrival(car, floorLvl) {
       const remaining = []; let exited = 0;
+      const transferSpawns = [];
       for (const p of car.passengers) {
-        if (p.to === floorLvl) {
-          p.arriveTime = this.time; this.completed.push(p); exited++;
+        const shouldExit = p.to === floorLvl || (this.config.emergencyActive && floorLvl === this.groundIdx);
+        if (shouldExit) {
+          p.arriveTime = this.time;
+          if (p.finalTo !== null && !this.config.emergencyActive && floorLvl !== p.finalTo) {
+            transferSpawns.push({ from: floorLvl, to: p.finalTo });
+          } else {
+            this.completed.push(p);
+          }
+          exited++;
           if (!this.headless) this.recentExits.push({ carId: car.id, lvl: floorLvl, age: 0, dirX: this.rng() < 0.5 ? -1 : 1 });
         } else remaining.push(p);
       }
       car.passengers = remaining;
 
       let boarded = 0; const stillWaiting = [];
+      const allowBoarding = !(this.config.emergencyActive && !car.isEmergency);
       for (const p of this.waiting) {
+        const canServeDest = this.carCanServe(car, p.to);
         const dcsFreeMatch = this.config.algorithm === 'DCS' && (car.dir === 0 || car.dir === p.dir) && (car.stops.has(p.to) || car.passengers.length === 0);
-        const canTake = p.from === floorLvl && car.passengers.length < this.config.capacity &&
+        const canTake = allowBoarding && p.from === floorLvl && canServeDest && car.passengers.length < this.config.capacity &&
           (p.assignedCar === car.id || dcsFreeMatch || (this.config.algorithm !== 'DCS' && (car.dir === 0 || car.dir === p.dir)));
         if (canTake) {
           p.boardTime = this.time;
@@ -970,30 +1341,43 @@
         } else stillWaiting.push(p);
       }
       this.waiting = stillWaiting;
+
+      // Spawn 2nd leg for transfer passengers
+      for (const tr of transferSpawns) this.spawnPassenger(tr.from, tr.to, true);
+
       if (exited > 0 || boarded > 0) {
         this.addLog(T().logStop(car.name, this.formatFloor(floorLvl), exited, boarded, car.passengers.length, this.config.capacity));
       }
       if (car.dir === 0 && car.passengers.length > 0) car.dir = car.passengers[0].to > floorLvl ? 1 : -1;
       const dwellScale = this.config.algorithm === 'EXAONE_AI' ? (this.config.aiPolicy.doorDwellScale || 0.9) : 1.0;
-      return Math.max(0.9, (1.1 + (exited + boarded) * 0.35) * dwellScale);
+      return Math.max(0.8, (1.1 + (exited + boarded) * 0.35) * dwellScale);
     }
 
     step(dt) {
       this.time += dt;
-      this.spawnAccum += dt * (this.config.arrivalRatePerMin / 60);
-      while (this.spawnAccum >= 1) {
-        this.spawnAccum -= 1;
-        const { from, to } = this.sampleOriginDest();
-        this.spawnPassenger(from, to);
+      // Pause normal spawning during emergency evacuation
+      if (!this.config.emergencyActive) {
+        this.spawnAccum += dt * (this.config.arrivalRatePerMin / 60);
+        while (this.spawnAccum >= 1) {
+          this.spawnAccum -= 1;
+          const { from, to } = this.sampleOriginDest();
+          this.spawnPassenger(from, to);
+        }
       }
       if (Math.floor(this.time / 2) !== Math.floor((this.time - dt) / 2)) this.rebalanceWaitingCalls();
 
-      const maxSpeedFloors = this.config.maxSpeed / this.config.floorHeight;
+      const baseMaxSpeedFloors = this.config.maxSpeed / this.config.floorHeight;
       const accelFloors = this.config.accel / this.config.floorHeight;
 
       for (const car of this.elevators) {
+        const maxSpeedFloors = (this.config.emergencyActive && car.isEmergency) ? baseMaxSpeedFloors * 1.35 : baseMaxSpeedFloors;
         if (car.state === 'IDLE') {
           car.idleTimer += dt;
+          if (this.config.emergencyActive && !car.isEmergency && Math.abs(car.levelPos - this.groundIdx) < 0.05) {
+            car.doorOpen = Math.min(1, car.doorOpen + dt * 2.0);
+            if (car.passengers.length > 0) this.handleStopArrival(car, this.groundIdx);
+            continue;
+          }
           car.doorOpen = Math.max(0, car.doorOpen - dt * 2.5);
           const next = this.chooseNextTarget(car);
           if (next !== null) {
@@ -1011,14 +1395,18 @@
 
           if (dist <= 0.025 || (stopDist >= dist && speed <= accelFloors * dt * 1.6)) {
             car.levelPos = car.targetLevel; car.velocity = 0;
-            const hasEx = car.passengers.some(p => p.to === car.targetLevel) ||
-              this.waiting.some(p => p.from === car.targetLevel && (p.assignedCar === car.id || car.passengers.length < this.config.capacity));
+            const hasEx = (this.config.emergencyActive && !car.isEmergency && car.targetLevel === this.groundIdx) ||
+              car.passengers.some(p => p.to === car.targetLevel) ||
+              this.waiting.some(p => p.from === car.targetLevel && this.carCanServe(car, p.to) && (p.assignedCar === car.id || car.passengers.length < this.config.capacity));
             if (hasEx) { car.state = 'OPENING'; car.stateTimer = 0.65; }
             else {
               car.state = 'IDLE';
               if (this.config.algorithm === 'SCAN') {
-                if (car.targetLevel >= this.totalFloors - 1) car.dir = -1;
-                else if (car.targetLevel <= 0) car.dir = 1;
+                const allowedArr = Array.from(car.allowedFloors);
+                const topA = allowedArr.length ? Math.max(...allowedArr) : this.totalFloors - 1;
+                const botA = allowedArr.length ? Math.min(...allowedArr) : 0;
+                if (car.targetLevel >= topA) car.dir = -1;
+                else if (car.targetLevel <= botA) car.dir = 1;
               }
             }
           } else {
@@ -1036,11 +1424,11 @@
           if (car.stateTimer <= 0) { car.doorOpen = 1; car.stateTimer = this.handleStopArrival(car, Math.round(car.levelPos)); car.state = 'DWELL'; }
         } else if (car.state === 'DWELL') {
           car.stateTimer -= dt;
-          if (car.passengers.length < this.config.capacity) {
+          if (!(this.config.emergencyActive && !car.isEmergency) && car.passengers.length < this.config.capacity) {
             const lvl = Math.round(car.levelPos);
             for (let i = this.waiting.length - 1; i >= 0; i--) {
               const p = this.waiting[i];
-              if (p.from === lvl && p.assignedCar === car.id && car.passengers.length < this.config.capacity) {
+              if (p.from === lvl && p.assignedCar === car.id && this.carCanServe(car, p.to) && car.passengers.length < this.config.capacity) {
                 p.boardTime = this.time; car.assignedCalls.delete(p.id);
                 car.passengers.push(p); car.stops.add(p.to); this.waiting.splice(i, 1);
               }
@@ -1081,13 +1469,22 @@
   }
 
   function runHeadlessBenchmark(baseConfig, algo, aiPolicy, durationSec = 180, seed = 202611) {
-    const sim = new ElevatorSimulation({ ...baseConfig, algorithm: algo, aiPolicy: aiPolicy ? { ...aiPolicy } : { ...baseConfig.aiPolicy } }, seed);
+    const clonedFloorMeta = baseConfig.floorMeta.map(f => ({ ...f }));
+    const clonedCars = baseConfig.carConfigs.map(c => ({ ...c, allowedFloors: new Set(c.allowedFloors) }));
+    const sim = new ElevatorSimulation({
+      ...baseConfig, emergencyActive: false, algorithm: algo,
+      floorMeta: clonedFloorMeta, carConfigs: clonedCars,
+      aiPolicy: aiPolicy ? { ...aiPolicy } : { ...baseConfig.aiPolicy }
+    }, seed);
     sim.headless = true;
     const dt = 0.1, steps = Math.round(durationSec / dt);
     for (let i = 0; i < steps; i++) sim.step(dt);
     return sim.getMetrics();
   }
 
+  /* =========================================================
+     3. 3D WEBGL ARCHITECTURAL RENDERER + 2D HUD OVERLAY
+     ========================================================= */
   const Mat4 = {
     identity() { const m = new Float32Array(16); m[0] = m[5] = m[10] = m[15] = 1; return m; },
     perspective(fovy, aspect, near, far) {
@@ -1131,7 +1528,7 @@
       this.hudCtx = hudCanvas.getContext('2d');
       this.gl = glCanvas.getContext('webgl', { antialias: true, alpha: false, preserveDrawingBuffer: true });
       this.isWebGL = !!this.gl;
-      this.cam = { yaw: 0.44, pitch: 0.22, dist: 76, targetX: 0, targetY: 22, targetZ: 0, autoRotate: false };
+      this.cam = { yaw: 0.44, pitch: 0.20, dist: 84, targetX: 0, targetY: 22, targetZ: 0, autoRotate: false };
       this.camTarget = { ...this.cam };
       this.palette = this.readThemePalette();
       if (this.isWebGL) this.initGL();
@@ -1148,14 +1545,15 @@
         ground: isLight ? [0.80, 0.84, 0.88] : [0.13, 0.16, 0.20],
         earthTop: isLight ? [0.56, 0.48, 0.40] : [0.22, 0.18, 0.15],
         earthDeep: isLight ? [0.40, 0.35, 0.31] : [0.15, 0.13, 0.12],
-        slabAbove: isLight ? [0.88, 0.90, 0.93] : [0.24, 0.28, 0.34],
-        slabLobby: isLight ? [0.95, 0.93, 0.88] : [0.34, 0.36, 0.40],
         slabBase: isLight ? [0.70, 0.73, 0.77] : [0.19, 0.22, 0.27],
         column: isLight ? [0.68, 0.72, 0.77] : [0.30, 0.35, 0.42],
         backWall: isLight ? [0.76, 0.81, 0.87] : [0.16, 0.20, 0.26],
         glassTint: isLight ? [0.50, 0.72, 0.88, 0.16] : [0.32, 0.62, 0.82, 0.15],
+        emGlassTint: isLight ? [0.88, 0.26, 0.26, 0.20] : [0.85, 0.22, 0.24, 0.18],
         shaftFrame: isLight ? [0.42, 0.48, 0.56] : [0.42, 0.50, 0.60],
+        emShaftFrame: [0.86, 0.20, 0.22],
         carShell: isLight ? [0.26, 0.31, 0.38] : [0.74, 0.79, 0.85],
+        emCarShell: [0.82, 0.22, 0.24],
         carDoor: isLight ? [0.42, 0.49, 0.58] : [0.52, 0.58, 0.66],
         carInterior: isLight ? [0.98, 0.95, 0.85] : [0.95, 0.90, 0.74],
         hudText: gv('--fg', isLight ? '#0f172a' : '#edf2f7'),
@@ -1232,7 +1630,7 @@
     fitPreset(preset, sim) {
       const aboveH = sim.config.aboveFloors * sim.config.floorHeight;
       const baseH = sim.config.basementFloors * sim.config.floorHeight;
-      const totalH = aboveH + baseH, midY = (aboveH - baseH) * 0.5, bankW = sim.config.elevatorCount * 3.2;
+      const totalH = aboveH + baseH, midY = (aboveH - baseH) * 0.5, bankW = sim.elevators.length * 3.2;
       if (preset === 'overview') this.camTarget = { ...this.camTarget, yaw: 0.44, pitch: 0.20, targetX: 0, targetY: midY + 1.5, targetZ: 0, dist: Math.max(46, totalH * 1.62, bankW * 2.3) };
       else if (preset === 'lobby') this.camTarget = { ...this.camTarget, yaw: 0.28, pitch: 0.14, targetX: 0, targetY: sim.config.floorHeight * 1.1, targetZ: 1.5, dist: Math.max(26, bankW * 1.65) };
       else if (preset === 'basement') this.camTarget = { ...this.camTarget, yaw: 0.36, pitch: 0.18, targetX: 0, targetY: baseH > 0 ? -baseH * 0.5 : 0, targetZ: 1.0, dist: Math.max(28, baseH * 2.3 + 18, bankW * 1.7) };
@@ -1275,6 +1673,7 @@
       const aboveH = aboveN * fh, baseH = baseN * fh, nCars = sim.elevators.length;
       const shaftPitch = 3.2, bankW = nCars * shaftPitch, bldgW = Math.max(18, bankW + 9.0), bldgD = 11.5, shaftZ = 1.4;
       const carX = i => (i - (nCars - 1) / 2) * shaftPitch;
+      const pulse = 0.5 + 0.5 * Math.sin(performance.now() * 0.012);
 
       if (this.isWebGL) {
         const gl = this.gl;
@@ -1309,15 +1708,29 @@
           this.drawBox(vp,  (bldgW*0.5 + 0.25), -pitDepth*0.5, -0.5, 0.5, pitDepth, bldgD + 1.5, pal.column, 0);
         }
 
+        // Floor Slabs colored by Floor Usage
         for (let lvl = 0; lvl < sim.totalFloors; lvl++) {
-          const y = sim.levelToY(lvl), isLobby = lvl === sim.groundIdx, isBase = lvl < sim.groundIdx;
-          const slabCol = isLobby ? pal.slabLobby : isBase ? pal.slabBase : pal.slabAbove, st = isLobby ? 0.38 : 0.24;
+          const y = sim.levelToY(lvl), isLobby = lvl === sim.groundIdx;
+          const fm = sim.config.floorMeta[lvl] || { usage: 'office', occupants: 50 };
+          const uDef = FLOOR_USAGES[fm.usage] || FLOOR_USAGES.office;
+          const slabCol = pal.isLight ? uDef.light : uDef.dark;
+          const st = isLobby ? 0.38 : 0.24;
+
           this.drawBox(vp, 0, y - st*0.5, -2.5, bldgW, st, 5.4, slabCol, 0);
           this.drawBox(vp, 0, y - st*0.5, 4.4, bldgW, st, 3.2, slabCol, isLobby ? 0.08 : 0);
           const wingW = (bldgW - bankW) * 0.5;
           if (wingW > 0.2) {
             this.drawBox(vp, -(bankW*0.5 + wingW*0.5), y - st*0.5, shaftZ, wingW, st, 2.8, slabCol, 0);
             this.drawBox(vp,  (bankW*0.5 + wingW*0.5), y - st*0.5, shaftZ, wingW, st, 2.8, slabCol, 0);
+          }
+          // Subtle usage color strip along left/right slab edge
+          const hex = uDef.hex;
+          const edgeRgb = [parseInt(hex.slice(1,3),16)/255, parseInt(hex.slice(3,5),16)/255, parseInt(hex.slice(5,7),16)/255];
+          this.drawBox(vp, -bldgW*0.5 - 0.05, y + 0.06, 4.4, 0.14, 0.22, 3.2, edgeRgb, 0.55);
+
+          // Mechanical/Refuge floor hazard louver band
+          if (fm.usage === 'mechanical') {
+            this.drawBox(vp, 0, y + fh*0.48, -4.7, bldgW - 0.8, fh*0.75, 0.3, [0.22, 0.25, 0.30], 0);
           }
           if (isLobby) this.drawBox(vp, 0, y + fh*0.85, 5.9, bldgW*0.72, 0.22, 1.5, [0.16, 0.58, 0.82], 0.15);
         }
@@ -1338,8 +1751,20 @@
 
         for (let i = 0; i < nCars; i++) {
           const car = sim.elevators[i], cx = carX(i), cy = sim.levelToY(car.levelPos);
-          this.drawBox(vp, cx - 1.32, (topPulleyY + bottomPitY)*0.5, shaftZ, 0.09, topPulleyY - bottomPitY, 0.09, pal.shaftFrame, 0);
-          this.drawBox(vp, cx + 1.32, (topPulleyY + bottomPitY)*0.5, shaftZ, 0.09, topPulleyY - bottomPitY, 0.09, pal.shaftFrame, 0);
+          const railCol = car.isEmergency ? pal.emShaftFrame : pal.shaftFrame;
+          this.drawBox(vp, cx - 1.32, (topPulleyY + bottomPitY)*0.5, shaftZ, 0.11, topPulleyY - bottomPitY, 0.11, railCol, car.isEmergency ? 0.25 : 0);
+          this.drawBox(vp, cx + 1.32, (topPulleyY + bottomPitY)*0.5, shaftZ, 0.11, topPulleyY - bottomPitY, 0.11, railCol, car.isEmergency ? 0.25 : 0);
+
+          // Visual blocked-floor indicators on shafts that skip floors
+          if (!sim.config.emergencyActive && car.allowedFloors.size < sim.totalFloors) {
+            for (let lvl = 0; lvl < sim.totalFloors; lvl++) {
+              if (!car.allowedFloors.has(lvl)) {
+                const fy = sim.levelToY(lvl);
+                this.drawBox(vp, cx, fy + 0.18, shaftZ + 1.24, 2.1, 0.14, 0.08, [0.35, 0.20, 0.22], 0.1);
+              }
+            }
+          }
+
           const cableLen = Math.max(0.2, topPulleyY - (cy + carH));
           this.drawBox(vp, cx - 0.25, cy + carH + cableLen*0.5, shaftZ, 0.045, cableLen, 0.045, [0.45, 0.50, 0.58], 0);
           this.drawBox(vp, cx + 0.25, cy + carH + cableLen*0.5, shaftZ, 0.045, cableLen, 0.045, [0.45, 0.50, 0.58], 0);
@@ -1347,22 +1772,31 @@
           this.drawBox(vp, cx, lerp(aboveH - carH, -baseH + 0.5, normPos) + carH*0.45, shaftZ - 1.25, 1.3, carH*0.72, 0.22, [0.36, 0.42, 0.50], 0);
 
           let ledCol = [0.55, 0.62, 0.72];
-          if (car.state === 'OPENING' || car.state === 'DWELL' || car.state === 'CLOSING') ledCol = [0.96, 0.64, 0.10];
-          else if (car.dir > 0) ledCol = [0.08, 0.75, 0.52];
+          if (sim.config.emergencyActive && car.isEmergency) {
+            ledCol = [0.98, 0.16 + pulse * 0.4, 0.16];
+          } else if (sim.config.emergencyActive && !car.isEmergency) {
+            ledCol = [0.95, 0.55, 0.12];
+          } else if (car.state === 'OPENING' || car.state === 'DWELL' || car.state === 'CLOSING') {
+            ledCol = [0.96, 0.64, 0.10];
+          } else if (car.dir > 0) ledCol = [0.08, 0.75, 0.52];
           else if (car.dir < 0) ledCol = [0.06, 0.65, 0.92];
 
-          this.drawBox(vp, cx, cy + 0.1, shaftZ, carW, 0.2, carD, pal.carShell, 0);
-          this.drawBox(vp, cx, cy + carH - 0.1, shaftZ, carW, 0.2, carD, pal.carShell, 0);
-          this.drawBox(vp, cx, cy + carH*0.5, shaftZ - carD*0.5 + 0.08, carW, carH - 0.2, 0.14, pal.carShell, 0);
-          this.drawBox(vp, cx - carW*0.5 + 0.08, cy + carH*0.5, shaftZ, 0.14, carH - 0.2, carD - 0.16, pal.carShell, 0);
-          this.drawBox(vp, cx + carW*0.5 - 0.08, cy + carH*0.5, shaftZ, 0.14, carH - 0.2, carD - 0.16, pal.carShell, 0);
+          const shellCol = car.isEmergency ? pal.emCarShell : pal.carShell;
+          this.drawBox(vp, cx, cy + 0.1, shaftZ, carW, 0.2, carD, shellCol, car.isEmergency ? 0.12 : 0);
+          this.drawBox(vp, cx, cy + carH - 0.1, shaftZ, carW, 0.2, carD, shellCol, car.isEmergency ? 0.12 : 0);
+          this.drawBox(vp, cx, cy + carH*0.5, shaftZ - carD*0.5 + 0.08, carW, carH - 0.2, 0.14, shellCol, 0);
+          this.drawBox(vp, cx - carW*0.5 + 0.08, cy + carH*0.5, shaftZ, 0.14, carH - 0.2, carD - 0.16, shellCol, 0);
+          this.drawBox(vp, cx + carW*0.5 - 0.08, cy + carH*0.5, shaftZ, 0.14, carH - 0.2, carD - 0.16, shellCol, 0);
           this.drawBox(vp, cx, cy + carH*0.5, shaftZ - carD*0.5 + 0.18, carW - 0.36, carH - 0.42, 0.06, pal.carInterior, 0.65);
-          this.drawBox(vp, cx, cy + carH + 0.05, shaftZ + carD*0.5, carW*0.92, 0.18, 0.14, ledCol, 0.85);
-          if (sim.config.algorithm === 'EXAONE_AI') this.drawBox(vp, cx, cy + 0.06, shaftZ + carD*0.52, carW*0.92, 0.10, 0.10, [0.95, 0.72, 0.18], 0.8);
+          this.drawBox(vp, cx, cy + carH + 0.06, shaftZ + carD*0.5, carW*0.92, 0.20, 0.15, ledCol, 0.9);
+          if (sim.config.algorithm === 'EXAONE_AI' && !car.isEmergency) {
+            this.drawBox(vp, cx, cy + 0.06, shaftZ + carD*0.52, carW*0.92, 0.10, 0.10, [0.95, 0.72, 0.18], 0.8);
+          }
 
           const dHalf = (carW - 0.26) * 0.5, slide = car.doorOpen * (dHalf * 0.86), visW = Math.max(0.08, dHalf - slide * 0.35);
-          this.drawBox(vp, cx - dHalf*0.5 - slide*0.65, cy + carH*0.5, shaftZ + carD*0.5 - 0.06, visW, carH - 0.36, 0.08, pal.carDoor, 0.05);
-          this.drawBox(vp, cx + dHalf*0.5 + slide*0.65, cy + carH*0.5, shaftZ + carD*0.5 - 0.06, visW, carH - 0.36, 0.08, pal.carDoor, 0.05);
+          const doorCol = car.isEmergency ? [0.92, 0.88, 0.88] : pal.carDoor;
+          this.drawBox(vp, cx - dHalf*0.5 - slide*0.65, cy + carH*0.5, shaftZ + carD*0.5 - 0.06, visW, carH - 0.36, 0.08, doorCol, 0.05);
+          this.drawBox(vp, cx + dHalf*0.5 + slide*0.65, cy + carH*0.5, shaftZ + carD*0.5 - 0.06, visW, carH - 0.36, 0.08, doorCol, 0.05);
 
           for (let pi = 0; pi < Math.min(car.passengers.length, 9); pi++) {
             const px = cx + ((pi % 3) - 1) * 0.48, pz = shaftZ - 0.45 + Math.floor(pi / 3) * 0.44;
@@ -1381,7 +1815,7 @@
             const assignedX = (p.assignedCar !== null && p.assignedCar < nCars) ? carX(p.assignedCar) : 0;
             const px = clamp(assignedX + ((idx % 4) - 1.5) * 0.52 + p.slotOffset * 0.2, -bldgW*0.46, bldgW*0.46);
             const pz = 3.55 + Math.floor(idx / 4) * 0.52;
-            const bodyCol = waitAge > 28 ? [0.93, 0.27, 0.27] : (p.dir > 0 ? [0.10, 0.76, 0.52] : [0.09, 0.65, 0.92]);
+            const bodyCol = (sim.config.emergencyActive || waitAge > 28) ? [0.93, 0.27, 0.27] : (p.dir > 0 ? [0.10, 0.76, 0.52] : [0.09, 0.65, 0.92]);
             this.drawBox(vp, px, y + 0.68, pz, 0.30, 1.0, 0.26, bodyCol, waitAge > 28 ? 0.35 : 0.15);
             this.drawBox(vp, px, y + 1.36, pz, 0.26, 0.26, 0.26, [0.96, 0.85, 0.75], 0.1);
           }
@@ -1394,7 +1828,10 @@
         }
 
         gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
-        for (let i = 0; i < nCars; i++) this.drawBox(vp, carX(i), fullMidY, shaftZ + 1.32, 2.55, fullH, 0.05, pal.glassTint, 0.12);
+        for (let i = 0; i < nCars; i++) {
+          const tint = sim.elevators[i].isEmergency ? pal.emGlassTint : pal.glassTint;
+          this.drawBox(vp, carX(i), fullMidY, shaftZ + 1.32, 2.55, fullH, 0.05, tint, 0.12);
+        }
         if (aboveH > 0) {
           this.drawBox(vp, -bldgW*0.5, aboveH*0.5, 0.4, 0.08, aboveH, bldgD, pal.glassTint, 0.08);
           this.drawBox(vp,  bldgW*0.5, aboveH*0.5, 0.4, 0.08, aboveH, bldgD, pal.glassTint, 0.08);
@@ -1408,20 +1845,6 @@
     renderHUD(sim, vp, w, h, dpr, geo) {
       const ctx = this.hudCtx, pal = this.palette;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, w, h);
-
-      if (!this.isWebGL) {
-        ctx.fillStyle = pal.isLight ? '#e8eff7' : '#0f141c'; ctx.fillRect(0, 0, w, h);
-        ctx.strokeStyle = pal.hudBorder;
-        for (let lvl = 0; lvl < sim.totalFloors; lvl++) {
-          const y = sim.levelToY(lvl);
-          const pL = Mat4.project(vp, -geo.bldgW*0.5, y, 4.5, w, h), pR = Mat4.project(vp, geo.bldgW*0.5, y, 4.5, w, h);
-          if (pL && pR) { ctx.beginPath(); ctx.moveTo(pL.x, pL.y); ctx.lineTo(pR.x, pR.y); ctx.stroke(); }
-        }
-        for (let i = 0; i < geo.nCars; i++) {
-          const car = sim.elevators[i], p = Mat4.project(vp, geo.carX(i), sim.levelToY(car.levelPos) + 1.2, geo.shaftZ, w, h);
-          if (p) { ctx.fillStyle = car.dir > 0 ? '#10b981' : car.dir < 0 ? '#0ea5e9' : '#f59e0b'; ctx.fillRect(p.x - 10, p.y - 14, 20, 28); }
-        }
-      }
 
       const glL = Mat4.project(vp, -geo.bldgW*0.5 - 3.2, 0, 4.6, w, h), glR = Mat4.project(vp, geo.bldgW*0.5 + 3.2, 0, 4.6, w, h);
       if (glL && glR) {
@@ -1442,12 +1865,17 @@
 
       for (let lvl = 0; lvl < sim.totalFloors; lvl++) {
         const y = sim.levelToY(lvl) + geo.fh * 0.45;
-        if (lvl === 0 || lvl === sim.groundIdx || lvl === sim.totalFloors - 1 || (lvl % labelStep === 0)) {
+        const fm = sim.config.floorMeta[lvl] || { usage: 'office', occupants: 0 };
+        const uDef = FLOOR_USAGES[fm.usage] || FLOOR_USAGES.office;
+        if (lvl === 0 || lvl === sim.groundIdx || lvl === sim.totalFloors - 1 || fm.usage === 'mechanical' || fm.usage === 'restaurant' || (lvl % labelStep === 0)) {
           const pt = Mat4.project(vp, -geo.bldgW*0.5 - 1.4, y, 4.4, w, h);
           if (pt && pt.x > -40 && pt.x < w + 40 && pt.y > 16 && pt.y < h - 16) {
+            // Usage dot beside floor label
+            ctx.fillStyle = uDef.hex;
+            ctx.beginPath(); ctx.arc(pt.x + 6, pt.y, 3.2, 0, Math.PI * 2); ctx.fill();
             ctx.textAlign = 'right';
             ctx.fillStyle = lvl === sim.groundIdx ? '#f59e0b' : lvl < sim.groundIdx ? '#94a3b8' : pal.hudText;
-            ctx.fillText(sim.formatFloor(lvl), pt.x, pt.y);
+            ctx.fillText(sim.formatFloor(lvl), pt.x - 1, pt.y);
           }
         }
         const wc = waitByF.get(lvl);
@@ -1456,10 +1884,11 @@
           if (ptR && ptR.x > 10 && ptR.x < w - 10 && ptR.y > 18 && ptR.y < h - 18) {
             const text = `${wc.up > 0 ? '▲' + wc.up : ''}${wc.up > 0 && wc.down > 0 ? ' ' : ''}${wc.down > 0 ? '▼' + wc.down : ''}`;
             const tw = ctx.measureText(text).width + 10;
-            ctx.fillStyle = wc.maxWait > 28 ? 'rgba(239,68,68,0.92)' : (pal.isLight ? 'rgba(255,255,255,0.92)' : 'rgba(15,23,42,0.88)');
-            ctx.strokeStyle = wc.maxWait > 28 ? '#ef4444' : pal.hudBorder; ctx.lineWidth = 1;
+            const urgent = sim.config.emergencyActive || wc.maxWait > 28;
+            ctx.fillStyle = urgent ? 'rgba(220,38,38,0.92)' : (pal.isLight ? 'rgba(255,255,255,0.92)' : 'rgba(15,23,42,0.88)');
+            ctx.strokeStyle = urgent ? '#ef4444' : pal.hudBorder; ctx.lineWidth = 1;
             ctx.beginPath(); ctx.roundRect(ptR.x, ptR.y - 9, tw, 18, 4); ctx.fill(); ctx.stroke();
-            ctx.textAlign = 'left'; ctx.fillStyle = wc.maxWait > 28 ? '#ffffff' : pal.hudText;
+            ctx.textAlign = 'left'; ctx.fillStyle = urgent ? '#ffffff' : pal.hudText;
             ctx.fillText(text, ptR.x + 5, ptR.y);
           }
         }
@@ -1472,25 +1901,30 @@
         if (pt && pt.x > 15 && pt.x < w - 15 && pt.y > 36 && pt.y < h - 24) {
           const lbl = `${car.name} ${sim.formatFloor(Math.round(car.levelPos))}${car.dir > 0 ? '▲' : car.dir < 0 ? '▼' : '·'}`;
           const tw = ctx.measureText(lbl).width + 10;
-          ctx.fillStyle = pal.isLight ? 'rgba(255,255,255,0.88)' : 'rgba(15,23,42,0.85)';
-          ctx.strokeStyle = car.dir > 0 ? '#10b981' : car.dir < 0 ? '#0ea5e9' : pal.hudBorder; ctx.lineWidth = 1.2;
+          ctx.fillStyle = car.isEmergency ? 'rgba(153,27,27,0.92)' : (pal.isLight ? 'rgba(255,255,255,0.88)' : 'rgba(15,23,42,0.85)');
+          ctx.strokeStyle = car.isEmergency ? '#ef4444' : (car.dir > 0 ? '#10b981' : car.dir < 0 ? '#0ea5e9' : pal.hudBorder);
+          ctx.lineWidth = car.isEmergency ? 1.5 : 1.2;
           ctx.beginPath(); ctx.roundRect(pt.x - tw*0.5, pt.y - 10, tw, 20, 5); ctx.fill(); ctx.stroke();
-          ctx.fillStyle = pal.hudText; ctx.fillText(lbl, pt.x, pt.y);
+          ctx.fillStyle = car.isEmergency ? '#ffffff' : pal.hudText;
+          ctx.fillText(lbl, pt.x, pt.y);
         }
       }
     }
   }
 
+  /* =========================================================
+     4. APPLICATION STATE, CAR/FLOOR EDITORS, EXAONE AI & EVENTS
+     ========================================================= */
   let sim = new ElevatorSimulation({
-    aboveFloors: 15, basementFloors: 3, floorHeight: 3.6, elevatorCount: 4,
+    aboveFloors: 15, basementFloors: 3, floorHeight: 3.6,
+    elevatorCount: 4, emergencyElevatorCount: 1, emergencyNormalMode: 'assist',
+    emergencyActive: false, buildingTemplate: 'office',
     maxSpeed: 3.6, capacity: 12, trafficPattern: 'morning', arrivalRatePerMin: 36,
     algorithm: 'LOOK', aiPolicy: { ...DEFAULT_AI_POLICY }
   }, 1024);
 
   const scene = new Scene3D(document.getElementById('gl-canvas'), document.getElementById('hud-canvas'));
   scene.fitPreset('overview', sim);
-
-  // Use /api/exaone automatically on HTTP/Vercel, fallback to direct URL on file://
   if (location.protocol === 'file:') {
     document.getElementById('exaone-url').value = 'https://api.exaone.ai/v1/chat/completions';
   }
@@ -1498,6 +1932,121 @@
   let isPlaying = true, simSpeed = 1.0, trendHistory = [], trendMarkers = [];
   let lastTrendSample = -1, lastUIUpdate = 0, pendingPolicy = null, previousConfigSnapshot = null;
   let lastOptResult = null;
+  const expandedCarIds = new Set();
+
+  function renderCarFloorConfig() {
+    const t = T(), container = document.getElementById('car-floor-list');
+    if (!container) return;
+    container.innerHTML = '';
+    sim.config.carConfigs.forEach((cc, idx) => {
+      const card = document.createElement('div');
+      card.className = 'car-cfg-card';
+      if (cc.isEmergency) card.style.borderColor = 'color-mix(in srgb, var(--danger) 50%, var(--border))';
+
+      const isOpen = expandedCarIds.has(cc.name);
+      const presetOpts = ['all', 'low', 'high', 'odd', 'even', 'custom']
+        .map(k => `<option value="${k}" ${cc.preset === k ? 'selected' : ''}>${t.carPresets[k]}</option>`).join('');
+
+      card.innerHTML = `
+        <div class="row-between">
+          <div style="display:flex;align-items:center;gap:6px;">
+            <span class="mono" style="font-weight:700;">${cc.name}</span>
+            ${cc.isEmergency ? `<span class="em-badge">${t.emTag}</span>` : ''}
+            <span class="mono muted">${t.floorsCount(cc.allowedFloors.size, sim.totalFloors)}</span>
+          </div>
+          <div style="display:flex;align-items:center;gap:5px;">
+            <select data-car-idx="${idx}" class="select car-preset-sel" style="padding:3px 5px;max-width:118px;">${presetOpts}</select>
+            <button data-toggle-car="${cc.name}" class="btn btn-sm" style="white-space:nowrap;">${t.editFloors} ${isOpen ? '▴' : '▾'}</button>
+          </div>
+        </div>
+        <div class="floor-pill-grid ${isOpen ? '' : 'hidden'}"></div>
+      `;
+
+      const sel = card.querySelector('.car-preset-sel');
+      sel.addEventListener('change', e => {
+        const val = e.target.value;
+        cc.preset = val;
+        if (val !== 'custom') {
+          cc.allowedFloors = makeAllowedSetForPreset(val, sim.totalFloors, sim.groundIdx);
+        }
+        if (sim.elevators[idx]) {
+          sim.elevators[idx].allowedFloors = cc.allowedFloors;
+          sim.elevators[idx].preset = cc.preset;
+        }
+        sim.rebalanceWaitingCalls();
+        renderCarFloorConfig();
+      });
+
+      card.querySelector(`[data-toggle-car="${cc.name}"]`).addEventListener('click', () => {
+        if (expandedCarIds.has(cc.name)) expandedCarIds.delete(cc.name);
+        else expandedCarIds.add(cc.name);
+        renderCarFloorConfig();
+      });
+
+      if (isOpen) {
+        const grid = card.querySelector('.floor-pill-grid');
+        for (let lvl = sim.totalFloors - 1; lvl >= 0; lvl--) {
+          const on = cc.allowedFloors.has(lvl);
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.className = cc.isEmergency ? 'floor-pill floor-pill-em' : 'floor-pill';
+          b.dataset.on = String(on);
+          b.textContent = sim.formatFloor(lvl);
+          b.addEventListener('click', () => {
+            if (cc.allowedFloors.has(lvl) && cc.allowedFloors.size > 1) cc.allowedFloors.delete(lvl);
+            else cc.allowedFloors.add(lvl);
+            cc.preset = 'custom';
+            if (sim.elevators[idx]) {
+              sim.elevators[idx].allowedFloors = cc.allowedFloors;
+              sim.elevators[idx].preset = 'custom';
+            }
+            sim.rebalanceWaitingCalls();
+            renderCarFloorConfig();
+          });
+          grid.appendChild(b);
+        }
+      }
+      container.appendChild(card);
+    });
+  }
+
+  function renderFloorMetaEditor() {
+    const t = T(), list = document.getElementById('floor-meta-list');
+    if (!list) return;
+    list.innerHTML = '';
+    for (let lvl = sim.totalFloors - 1; lvl >= 0; lvl--) {
+      const fm = sim.config.floorMeta[lvl];
+      const uDef = FLOOR_USAGES[fm.usage] || FLOOR_USAGES.office;
+      const row = document.createElement('div');
+      row.className = 'floor-row';
+      const usageOpts = USAGE_KEYS.map(k =>
+        `<option value="${k}" ${fm.usage === k ? 'selected' : ''}>${FLOOR_USAGES[k][currentLang]}</option>`
+      ).join('');
+      row.innerHTML = `
+        <div class="mono" style="display:flex;align-items:center;gap:5px;font-weight:650;">
+          <span style="width:8px;height:8px;border-radius:99px;background:${uDef.hex};display:inline-block;flex-shrink:0;"></span>
+          <span>${sim.formatFloor(lvl)}</span>
+        </div>
+        <select class="select floor-usage-sel" style="width:100%;padding:3px 6px;">${usageOpts}</select>
+        <input type="number" min="0" max="300" step="5" value="${fm.occupants}" class="occ-input mono" />
+      `;
+      const sel = row.querySelector('.floor-usage-sel');
+      const occ = row.querySelector('.occ-input');
+      sel.addEventListener('change', e => {
+        fm.usage = e.target.value;
+        fm.occupants = FLOOR_USAGES[fm.usage].defOcc;
+        occ.value = fm.occupants;
+        row.querySelector('span').style.background = FLOOR_USAGES[fm.usage].hex;
+        updateHeaderBadges();
+      });
+      occ.addEventListener('input', e => {
+        fm.occupants = clamp(Number(e.target.value) || 0, 0, 300);
+        updateHeaderBadges();
+      });
+      list.appendChild(row);
+    }
+    document.getElementById('total-occ-label').textContent = t.totalOcc(sim.getTotalOccupants());
+  }
 
   function applyLanguage(lang) {
     currentLang = lang;
@@ -1505,83 +2054,61 @@
     const t = T();
     document.title = t.title;
     const setText = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
-    setText('t-title', t.title);
-    setText('t-subtitle', t.subtitle);
+    setText('t-title', t.title); setText('t-subtitle', t.subtitle);
     setText('btn-play', isPlaying ? t.pause : t.resume);
     setText('btn-reset', t.reset);
-    setText('btn-theme', document.documentElement.classList.contains('light') ? t.themeDark : t.themeLight);
-    setText('t-cam-overview', t.camOverview);
-    setText('t-cam-lobby', t.camLobby);
-    setText('t-cam-basement', t.camBasement);
-    setText('t-cam-front', t.camFront);
+    setText('btn-emergency', sim.config.emergencyActive ? t.emBtnOn : t.emBtnOff);
+    const thBtn = document.getElementById('btn-theme');
+    if (thBtn) thBtn.textContent = document.documentElement.classList.contains('light') ? t.themeDark : t.themeLight;
+    setText('t-cam-overview', t.camOverview); setText('t-cam-lobby', t.camLobby);
+    setText('t-cam-basement', t.camBasement); setText('t-cam-front', t.camFront);
     setText('btn-autorotate', t.camAuto);
     setText('t-hint', t.hint);
-    setText('t-leg-up', t.legUp);
-    setText('t-leg-down', t.legDown);
-    setText('t-leg-doors', t.legDoors);
-    setText('t-leg-long', t.legLong);
-    setText('t-manual-lbl', t.manualLbl);
-    setText('btn-manual-call', t.dispatch);
-    setText('btn-burst-up', t.burstUp);
-    setText('btn-burst-down', t.burstDown);
-    setText('t-kpi-wait', t.kpiWait);
-    setText('t-kpi-max', t.kpiMax);
-    setText('t-kpi-ride', t.kpiRide);
-    setText('t-kpi-served', t.kpiServed);
-    setText('t-kpi-energy', t.kpiEnergy);
-    setText('t-trend-title', t.trendTitle);
-    setText('t-trend-note', t.trendNote);
+    setText('t-leg-up', t.legUp); setText('t-leg-down', t.legDown);
+    setText('t-leg-doors', t.legDoors); setText('t-leg-em', t.legEm);
+    setText('t-manual-lbl', t.manualLbl); setText('btn-manual-call', t.dispatch);
+    setText('btn-burst-up', t.burstUp); setText('btn-burst-down', t.burstDown);
+    setText('t-kpi-wait', t.kpiWait); setText('t-kpi-max', t.kpiMax);
+    setText('t-kpi-ride', t.kpiRide); setText('t-kpi-served', t.kpiServed); setText('t-kpi-energy', t.kpiEnergy);
+    setText('t-trend-title', t.trendTitle); setText('t-trend-note', t.trendNote);
     setText('t-fleet-title', t.fleetTitle);
-    setText('t-tab-config', t.tabConfig);
-    setText('t-tab-exaone', t.tabExaone);
-    setText('t-tab-heatmap', t.tabHeatmap);
-    setText('t-sec-bldg', t.secBldg);
-    setText('t-lbl-above', t.lblAbove);
-    setText('t-lbl-base', t.lblBase);
-    setText('t-lbl-fh', t.lblFh);
-    setText('t-sec-fleet', t.secFleet);
-    setText('t-lbl-count', t.lblCount);
-    setText('t-lbl-speed', t.lblSpeed);
-    setText('t-lbl-cap', t.lblCap);
+    setText('t-tab-config', t.tabConfig); setText('t-tab-zones', t.tabZones);
+    setText('t-tab-exaone', t.tabExaone); setText('t-tab-heatmap', t.tabHeatmap);
+    setText('t-sec-bldg', t.secBldg); setText('t-lbl-above', t.lblAbove);
+    setText('t-lbl-base', t.lblBase); setText('t-lbl-fh', t.lblFh);
+    setText('t-sec-fleet', t.secFleet); setText('t-lbl-count', t.lblCount);
+    setText('t-lbl-em-count', t.lblEmCount); setText('t-lbl-em-mode', t.lblEmMode);
+    const emSel = document.getElementById('sel-em-mode');
+    if (emSel) { emSel.options[0].textContent = t.emModeAssist; emSel.options[1].textContent = t.emModeStandby; }
+    setText('t-lbl-speed', t.lblSpeed); setText('t-lbl-cap', t.lblCap);
     setText('t-sec-traffic', t.secTraffic);
     setText('t-tr-m1', t.trM1); setText('t-tr-m2', t.trM2);
     setText('t-tr-e1', t.trE1); setText('t-tr-e2', t.trE2);
     setText('t-tr-l1', t.trL1); setText('t-tr-l2', t.trL2);
     setText('t-tr-b1', t.trB1); setText('t-tr-b2', t.trB2);
     setText('t-lbl-rate', t.lblRate);
-    setText('t-sec-algo', t.secAlgo);
-    setText('btn-run-benchmark', t.benchBtn);
-    setText('t-bench-title', t.benchTitle);
-    setText('btn-close-bench', t.close);
-    setText('t-ex-cfg', t.exCfg);
-    setText('t-ex-url', t.exUrl);
-    setText('t-ex-model', t.exModel);
-    setText('t-ex-effort', t.exEffort);
-    setText('t-ex-key', t.exKey);
+    setText('t-sec-algo', t.secAlgo); setText('btn-run-benchmark', t.benchBtn);
+    setText('t-bench-title', t.benchTitle); setText('btn-close-bench', t.close);
+    setText('t-sec-car-floors', t.secCarFloors);
+    setText('btn-preset-all', t.presetAll); setText('btn-preset-split', t.presetSplit); setText('btn-preset-oddeven', t.presetOddEven);
+    setText('t-sec-floor-meta', t.secFloorMeta); setText('t-tpl-lbl', t.tplLbl);
+    const tpls = { office: t.tplOffice, mixed: t.tplMixed, residential: t.tplRes };
+    document.querySelectorAll('.tpl-btn').forEach(b => { b.textContent = tpls[b.dataset.tpl] || b.textContent; });
+    setText('t-col-floor', t.colFloor); setText('t-col-usage', t.colUsage); setText('t-col-occ', t.colOcc);
+    setText('t-ex-cfg', t.exCfg); setText('t-ex-url', t.exUrl);
+    setText('t-ex-model', t.exModel); setText('t-ex-effort', t.exEffort); setText('t-ex-key', t.exKey);
     document.getElementById('exaone-key').placeholder = t.exKeyPh;
-    setText('btn-exaone-optimize', t.exBtnApi);
-    setText('btn-local-optimize', t.exBtnLocal);
+    setText('btn-exaone-optimize', t.exBtnApi); setText('btn-local-optimize', t.exBtnLocal);
     setText('t-ex-res', t.exRes);
     if (!lastOptResult) {
-      setText('exaone-status-pill', t.exIdle);
-      setText('exaone-source-badge', t.exNotRun);
-      setText('exaone-summary', t.exDefaultSummary);
-    } else {
-      displayOptimizationResult(lastOptResult);
-    }
-    setText('t-ab-wait', t.abWait);
-    setText('t-ab-max', t.abMax);
-    setText('t-ab-energy', t.abEnergy);
-    setText('btn-apply-policy', t.applyPolicy);
-    setText('btn-revert-policy', t.revertPolicy);
-    setText('t-ex-details', t.exDetails);
-    setText('t-ex-guide', t.exGuide);
-    setText('t-sec-heat', t.secHeat);
-    setText('t-heat-sub', t.heatSub);
-    setText('t-sec-log', t.secLog);
-    setText('btn-clear-log', t.clear);
+      setText('exaone-status-pill', t.exIdle); setText('exaone-source-badge', t.exNotRun); setText('exaone-summary', t.exDefaultSummary);
+    } else displayOptimizationResult(lastOptResult);
+    setText('t-ab-wait', t.abWait); setText('t-ab-max', t.abMax); setText('t-ab-energy', t.abEnergy);
+    setText('btn-apply-policy', t.applyPolicy); setText('btn-revert-policy', t.revertPolicy);
+    setText('t-ex-details', t.exDetails); setText('t-ex-guide', t.exGuide);
+    setText('t-sec-heat', t.secHeat); setText('t-heat-sub', t.heatSub);
+    setText('t-sec-log', t.secLog); setText('btn-clear-log', t.clear);
 
-    // Update count selector options
     const countSel = document.getElementById('call-count');
     const prevC = countSel.value || '3';
     countSel.innerHTML = '';
@@ -1590,6 +2117,8 @@
 
     document.querySelectorAll('.lang-btn').forEach(b => b.setAttribute('data-active', String(b.dataset.lang === lang)));
     renderAlgorithmList();
+    renderCarFloorConfig();
+    renderFloorMetaEditor();
     updateHeaderBadges();
     refreshTelemetryUI();
   }
@@ -1598,8 +2127,7 @@
     const t = T(), container = document.getElementById('algo-list');
     container.innerHTML = '';
     for (const id of ALGO_IDS) {
-      const meta = t.algos[id];
-      const div = document.createElement('div');
+      const meta = t.algos[id], div = document.createElement('div');
       div.className = 'algo-card';
       div.dataset.selected = String(sim.config.algorithm === id);
       div.innerHTML = `
@@ -1638,17 +2166,29 @@
     const aboveH = (sim.config.aboveFloors * sim.config.floorHeight).toFixed(1);
     const baseH = (sim.config.basementFloors * sim.config.floorHeight).toFixed(1);
     const totalH = ((sim.config.aboveFloors + sim.config.basementFloors) * sim.config.floorHeight).toFixed(1);
+    const totalOcc = sim.getTotalOccupants();
     document.getElementById('badge-building').textContent = t.badgeBldg(sim.config.aboveFloors, aboveH, sim.config.basementFloors, baseH);
     document.getElementById('badge-algo').textContent = t.badgeAlgo(sim.config.algorithm);
+    document.getElementById('badge-pop').textContent = t.badgePop(totalOcc);
+    const emBadge = document.getElementById('badge-emergency');
+    emBadge.classList.toggle('hidden', !sim.config.emergencyActive);
+    emBadge.textContent = sim.config.emergencyElevatorCount > 0 ? t.emAlert : t.emAlertNoCar;
+    const emBtn = document.getElementById('btn-emergency');
+    emBtn.setAttribute('data-active', String(sim.config.emergencyActive));
+    emBtn.textContent = sim.config.emergencyActive ? t.emBtnOn : t.emBtnOff;
+
     document.getElementById('val-above').textContent = t.valAbove(sim.config.aboveFloors, aboveH);
     document.getElementById('val-basement').textContent = t.valBase(sim.config.basementFloors, baseH);
     document.getElementById('val-floor-h').textContent = `${sim.config.floorHeight.toFixed(1)}m`;
     document.getElementById('total-height-label').textContent = t.totalH(totalH);
-    document.getElementById('val-elev-count').textContent = t.valCount(sim.config.elevatorCount);
+    document.getElementById('val-elev-count').textContent = String(sim.config.elevatorCount);
+    document.getElementById('val-em-count').textContent = String(sim.config.emergencyElevatorCount);
     document.getElementById('val-speed').textContent = `${sim.config.maxSpeed.toFixed(1)} m/s`;
     document.getElementById('val-cap').textContent = t.paxUnit(sim.config.capacity);
     document.getElementById('val-rate').textContent = t.valRate(sim.config.arrivalRatePerMin);
-    document.getElementById('fleet-summary').textContent = t.fleetActive(sim.config.elevatorCount);
+    document.getElementById('fleet-summary').textContent = t.fleetSummary(sim.config.elevatorCount, sim.config.emergencyElevatorCount);
+    const occLbl = document.getElementById('total-occ-label');
+    if (occLbl) occLbl.textContent = t.totalOcc(totalOcc);
   }
 
   function updateTrafficButtons() {
@@ -1657,12 +2197,16 @@
     });
   }
 
-  function rebuildBuilding(refitCam = true) {
+  function rebuildBuilding(refitCam = true, preserveFloors = true) {
+    sim.syncMetadata(preserveFloors);
     sim.reset(Math.floor(Math.random() * 100000));
     trendHistory = []; trendMarkers = []; lastTrendSample = -1;
-    populateFloorSelects(); updateHeaderBadges();
+    populateFloorSelects();
+    renderCarFloorConfig();
+    renderFloorMetaEditor();
+    updateHeaderBadges();
     if (refitCam) scene.fitPreset('overview', sim);
-    for (let i = 0; i < Math.min(8, sim.config.elevatorCount * 2); i++) {
+    for (let i = 0; i < Math.min(9, sim.elevators.length * 2); i++) {
       const { from, to } = sim.sampleOriginDest();
       sim.spawnPassenger(from, to);
     }
@@ -1693,9 +2237,10 @@
     for (const m of trendMarkers) {
       if (m.t < minT || m.t > maxT) continue;
       const x = padL + ((m.t - minT) / (maxT - minT)) * pw;
-      ctx.save(); ctx.strokeStyle = '#f59e0b'; ctx.setLineDash([3, 3]); ctx.lineWidth = 1.2;
+      const col = m.label === 'EMERGENCY' ? '#ef4444' : '#f59e0b';
+      ctx.save(); ctx.strokeStyle = col; ctx.setLineDash([3, 3]); ctx.lineWidth = 1.2;
       ctx.beginPath(); ctx.moveTo(x, padT); ctx.lineTo(x, padT + ph); ctx.stroke(); ctx.restore();
-      ctx.fillStyle = '#f59e0b'; ctx.textAlign = 'left'; ctx.fillText(m.label, Math.min(x + 3, w - 58), padT + 7);
+      ctx.fillStyle = col; ctx.textAlign = 'left'; ctx.fillText(m.label, Math.min(x + 3, w - 66), padT + 7);
     }
     if (trendHistory.length < 2) return;
     ctx.beginPath();
@@ -1723,16 +2268,23 @@
     document.getElementById('fleet-cards').innerHTML = sim.elevators.map(car => {
       const arrow = car.dir > 0 ? '▲' : car.dir < 0 ? '▼' : '·';
       const pct = Math.round((car.passengers.length / sim.config.capacity) * 100);
-      const stateStr = car.state === 'MOVING' ? (car.dir > 0 ? t.stateUp : t.stateDown) : car.state === 'IDLE' ? t.stateIdle : t.stateDoors;
-      const dotCol = car.state === 'MOVING' ? (car.dir > 0 ? '#10b981' : '#0ea5e9') : car.state === 'IDLE' ? '#94a3b8' : '#f59e0b';
+      let stateStr = car.state === 'MOVING' ? (car.dir > 0 ? t.stateUp : t.stateDown) : car.state === 'IDLE' ? t.stateIdle : t.stateDoors;
+      let dotCol = car.state === 'MOVING' ? (car.dir > 0 ? '#10b981' : '#0ea5e9') : car.state === 'IDLE' ? '#94a3b8' : '#f59e0b';
+      if (sim.config.emergencyActive) {
+        if (car.isEmergency) { stateStr = t.stateRescue; dotCol = '#ef4444'; }
+        else { stateStr = t.stateRecall; dotCol = '#f59e0b'; }
+      } else if (car.isEmergency && sim.config.emergencyNormalMode === 'standby' && car.state === 'IDLE') {
+        stateStr = t.stateStandby; dotCol = '#ef4444';
+      }
+      const rangeTag = car.allowedFloors.size < sim.totalFloors ? ` · ${car.allowedFloors.size}F` : '';
       return `
-        <div class="fleet-item">
+        <div class="fleet-item ${car.isEmergency ? 'fleet-item-em' : ''}">
           <div class="row-between mono">
             <span style="font-weight:650;display:flex;align-items:center;gap:5px;"><span style="width:7px;height:7px;border-radius:99px;background:${dotCol};display:inline-block;"></span>${car.name}</span>
             <span>${sim.formatFloor(Math.round(car.levelPos))} ${arrow}</span>
           </div>
           <div class="row-between muted" style="margin-top:2px;">
-            <span>${stateStr}</span><span class="mono">${car.passengers.length}/${sim.config.capacity}</span>
+            <span>${stateStr}${rangeTag}</span><span class="mono">${car.passengers.length}/${sim.config.capacity}</span>
           </div>
           <div class="progress-track"><div class="progress-fill" style="width:${pct}%;background:${dotCol};"></div></div>
         </div>
@@ -1745,16 +2297,21 @@
       const maxDemand = Math.max(4, ...sim.floorDemandUp.map((u, i) => u + sim.floorDemandDown[i]));
       const rows = [];
       for (let lvl = sim.totalFloors - 1; lvl >= 0; lvl--) {
+        const fm = sim.config.floorMeta[lvl], uDef = FLOOR_USAGES[fm.usage] || FLOOR_USAGES.office;
         const totD = sim.floorDemandUp[lvl] + sim.floorDemandDown[lvl], wNow = waitCounts[lvl];
         const pct = Math.min(100, Math.round((totD / maxDemand) * 100));
-        const isBase = lvl < sim.groundIdx, isLobby = lvl === sim.groundIdx;
         rows.push(`
           <div class="row-between mono">
-            <span style="width:36px;text-align:right;${isLobby ? 'font-weight:700;color:var(--link);' : isBase ? 'color:var(--muted);' : ''}">${sim.formatFloor(lvl)}</span>
-            <div style="flex:1;height:11px;border-radius:4px;background:var(--content);border:1px solid var(--border);overflow:hidden;">
-              <div style="height:100%;width:${pct}%;background:${wNow >= 4 ? '#ef4444' : isBase ? '#0ea5e9' : '#10b981'};"></div>
+            <span style="width:36px;display:flex;align-items:center;gap:4px;">
+              <span style="width:7px;height:7px;border-radius:99px;background:${uDef.hex};display:inline-block;flex-shrink:0;"></span>
+              ${sim.formatFloor(lvl)}
+            </span>
+            <span class="muted" style="width:52px;font-family:inherit;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${uDef[currentLang]}</span>
+            <span class="muted" style="width:36px;text-align:right;">${fm.occupants}p</span>
+            <div style="flex:1;height:10px;border-radius:4px;background:var(--content);border:1px solid var(--border);overflow:hidden;">
+              <div style="height:100%;width:${pct}%;background:${wNow >= 4 ? '#ef4444' : uDef.hex};"></div>
             </div>
-            <span class="muted" style="width:76px;text-align:right;">${t.waitLbl(wNow, totD)}</span>
+            <span class="muted" style="width:76px;text-align:right;white-space:nowrap;">${t.waitLbl(wNow, totD)}</span>
           </div>
         `);
       }
@@ -1771,15 +2328,25 @@
     for (const p of sim.waiting) { const f = sim.formatFloor(p.from); waitCounts[f] = (waitCounts[f] || 0) + 1; }
     for (let lvl = 0; lvl < sim.totalFloors; lvl++) {
       const tot = sim.floorDemandUp[lvl] + sim.floorDemandDown[lvl];
-      if (tot > 0) topFloors.push({ floor: sim.formatFloor(lvl), up: sim.floorDemandUp[lvl], down: sim.floorDemandDown[lvl] });
+      if (tot > 0) topFloors.push({
+        floor: sim.formatFloor(lvl), usage: sim.config.floorMeta[lvl].usage,
+        occupants: sim.config.floorMeta[lvl].occupants, up: sim.floorDemandUp[lvl], down: sim.floorDemandDown[lvl]
+      });
     }
     topFloors.sort((a, b) => (b.up + b.down) - (a.up + a.down));
+
     const telemetry = {
       building: {
         aboveFloors: sim.config.aboveFloors, basementFloors: sim.config.basementFloors,
         floorHeightMeters: sim.config.floorHeight,
         totalVerticalMeters: Number(((sim.config.aboveFloors + sim.config.basementFloors) * sim.config.floorHeight).toFixed(1)),
-        elevatorCount: sim.config.elevatorCount, maxSpeedMs: sim.config.maxSpeed, capacityPerCar: sim.config.capacity
+        totalOccupants: sim.getTotalOccupants(),
+        passengerCars: sim.config.elevatorCount, emergencyCars: sim.config.emergencyElevatorCount,
+        emergencyNormalMode: sim.config.emergencyNormalMode,
+        carFloorZones: sim.config.carConfigs.map(c => ({
+          name: c.name, emergency: c.isEmergency, preset: c.preset, allowedCount: c.allowedFloors.size
+        })),
+        maxSpeedMs: sim.config.maxSpeed, capacityPerCar: sim.config.capacity
       },
       traffic: { pattern: sim.config.trafficPattern, arrivalRatePerMin: sim.config.arrivalRatePerMin, currentAlgorithm: sim.config.algorithm },
       liveMetrics: {
@@ -1787,7 +2354,7 @@
         avgRideSec: Number(m.avgRide.toFixed(2)), servedPassengers: m.served,
         waitingPassengers: m.waiting, energyPerPassengerWh: Number(m.energyPerPax.toFixed(2))
       },
-      hotFloors: topFloors.slice(0, 6), currentWaitingByFloor: waitCounts
+      hotFloors: topFloors.slice(0, 8), currentWaitingByFloor: waitCounts
     };
     const model = document.getElementById('exaone-model').value || 'k-exaone_v2.5';
     const effort = document.getElementById('exaone-effort').value || 'low';
@@ -1798,10 +2365,10 @@
         {
           role: 'system',
           content:
-            `You are an elevator group-control optimization AI. Analyze the building & telemetry JSON and return ONLY a strict JSON object with analysisSummary in ${langInstruction} and optimized dispatch weights:\n` +
+            `You are an elevator group-control optimization AI. Analyze building specs (including emergency elevators, per-car floor restrictions, per-floor usage & occupant density) and live telemetry. Return ONLY strict JSON with analysisSummary in ${langInstruction}:\n` +
             '{"analysisSummary":"2-3 sentence diagnosis","policy":{"wDistance":0.5..2.5,"wDirectionPenalty":1.0..4.0,"wLoadFactor":0.8..3.5,"wStopPenalty":1.0..4.0,"wWaitUrgency":0.2..1.5,"wDestCluster":0.5..4.0,"expressSplitRatio":0.0 or 0.4..0.75,"doorDwellScale":0.75..1.0,"idleParkingRatios":[-0.5..0.9 x3],"rebalanceIdle":true}}'
         },
-        { role: 'user', content: `Optimize elevator dispatch for this 3D simulation:\n${JSON.stringify(telemetry, null, 2)}` }
+        { role: 'user', content: `Optimize elevator dispatch for this 3D building:\n${JSON.stringify(telemetry, null, 2)}` }
       ]
     };
     if (model.startsWith('k-exaone')) payload.reasoning_effort = effort;
@@ -1856,13 +2423,12 @@
     const patLabel = { morning: t.trM1, evening: t.trE1, lunch: t.trL1, balanced: t.trB1 }[pat] || pat;
     return {
       baselineAlgo, baseMetrics, bestPolicy: best.policy, bestMetrics: best.metrics,
-      summary: t.localSummary(sim.config.aboveFloors, sim.config.basementFloors, sim.config.elevatorCount, patLabel, t.stratNames[best.idx], baselineAlgo)
+      summary: t.localSummary(sim.config.aboveFloors, sim.config.basementFloors, sim.config.elevatorCount, sim.config.emergencyElevatorCount, sim.getTotalOccupants(), patLabel, t.stratNames[best.idx], baselineAlgo)
     };
   }
 
   function displayOptimizationResult(res) {
-    lastOptResult = res;
-    pendingPolicy = res.policy;
+    lastOptResult = res; pendingPolicy = res.policy;
     const t = T();
     document.getElementById('exaone-source-badge').textContent = res.sourceLabel;
     document.getElementById('exaone-summary').textContent = res.summary;
@@ -1906,11 +2472,7 @@
     if (!apiKey && !isProxy) {
       statusPill.textContent = t.statusNoKey;
       const local = runLocalPolicySearch();
-      displayOptimizationResult({
-        sourceLabel: t.srcNoKey, summary: local.summary,
-        baselineAlgo: local.baselineAlgo, baseMetrics: local.baseMetrics,
-        policy: local.bestPolicy, afterMetrics: local.bestMetrics
-      });
+      displayOptimizationResult({ sourceLabel: t.srcNoKey, summary: local.summary, baselineAlgo: local.baselineAlgo, baseMetrics: local.baseMetrics, policy: local.bestPolicy, afterMetrics: local.bestMetrics });
       return;
     }
 
@@ -1934,7 +2496,7 @@
       statusPill.textContent = t.statusOk;
       displayOptimizationResult({
         sourceLabel: `EXAONE API (${payload.model})`,
-        summary: parsed.analysisSummary || local.summary,
+        summary: parsed.analysisSummary || 'EXAONE optimized the fleet dispatch policy.',
         baselineAlgo, baseMetrics, policy, afterMetrics
       });
       sim.addLog(t.logExaoneDone(payload.model));
@@ -1942,8 +2504,7 @@
       statusPill.textContent = t.statusFallback;
       const local = runLocalPolicySearch();
       displayOptimizationResult({
-        sourceLabel: t.srcFallback,
-        summary: `(${err.message}) — ${local.summary}`,
+        sourceLabel: t.srcFallback, summary: `(${err.message}) — ${local.summary}`,
         baselineAlgo: local.baselineAlgo, baseMetrics: local.baseMetrics,
         policy: local.bestPolicy, afterMetrics: local.bestMetrics
       });
@@ -1953,6 +2514,13 @@
   }
 
   /* Event Listeners */
+  document.getElementById('btn-emergency').addEventListener('click', () => {
+    sim.setEmergencyMode(!sim.config.emergencyActive);
+    trendMarkers.push({ t: sim.time, label: sim.config.emergencyActive ? 'EMERGENCY' : 'NORMAL' });
+    updateHeaderBadges();
+    refreshTelemetryUI();
+  });
+
   document.getElementById('btn-play').addEventListener('click', () => {
     isPlaying = !isPlaying;
     document.getElementById('btn-play').textContent = isPlaying ? T().pause : T().resume;
@@ -1963,15 +2531,12 @@
       document.querySelectorAll('.speed-btn').forEach(b => b.setAttribute('data-active', String(Number(b.dataset.speed) === simSpeed)));
     });
   });
-  document.getElementById('btn-reset').addEventListener('click', () => rebuildBuilding(false));
-
-  document.querySelectorAll('.lang-btn').forEach(btn => {
-    btn.addEventListener('click', () => applyLanguage(btn.dataset.lang));
-  });
-  document.getElementById('btn-theme').addEventListener('click', () => {
+  document.getElementById('btn-reset').addEventListener('click', () => rebuildBuilding(false, true));
+  document.querySelectorAll('.lang-btn').forEach(btn => btn.addEventListener('click', () => applyLanguage(btn.dataset.lang)));
+  document.getElementById('btn-theme')?.addEventListener('click', () => {
     document.documentElement.classList.toggle('light');
     scene.palette = scene.readThemePalette();
-    document.getElementById('btn-theme').textContent = document.documentElement.classList.contains('light') ? T().themeDark : T().themeLight;
+    if (document.getElementById('btn-theme')) document.getElementById('btn-theme').textContent = document.documentElement.classList.contains('light') ? T().themeDark : T().themeLight;
     drawTrendChart();
   });
 
@@ -1991,18 +2556,64 @@
     btn.addEventListener('click', () => {
       const target = btn.dataset.tab;
       document.querySelectorAll('.tab-btn').forEach(b => b.setAttribute('data-active', String(b.dataset.tab === target)));
-      ['config', 'exaone', 'heatmap'].forEach(id => document.getElementById(`panel-${id}`).classList.toggle('hidden', id !== target));
+      ['config', 'zones', 'exaone', 'heatmap'].forEach(id => document.getElementById(`panel-${id}`).classList.toggle('hidden', id !== target));
+      if (target === 'zones') { renderCarFloorConfig(); renderFloorMetaEditor(); }
       refreshTelemetryUI();
     });
   });
 
-  document.getElementById('inp-above').addEventListener('input', e => { sim.config.aboveFloors = Number(e.target.value); rebuildBuilding(true); });
-  document.getElementById('inp-basement').addEventListener('input', e => { sim.config.basementFloors = Number(e.target.value); rebuildBuilding(true); });
+  document.getElementById('inp-above').addEventListener('input', e => { sim.config.aboveFloors = Number(e.target.value); rebuildBuilding(true, true); });
+  document.getElementById('inp-basement').addEventListener('input', e => { sim.config.basementFloors = Number(e.target.value); rebuildBuilding(true, true); });
   document.getElementById('inp-floor-h').addEventListener('input', e => { sim.config.floorHeight = Number(e.target.value); updateHeaderBadges(); scene.fitPreset('overview', sim); });
-  document.getElementById('inp-elev-count').addEventListener('input', e => { sim.config.elevatorCount = Number(e.target.value); rebuildBuilding(true); });
+  document.getElementById('inp-elev-count').addEventListener('input', e => { sim.config.elevatorCount = Number(e.target.value); rebuildBuilding(true, true); });
+  document.getElementById('inp-em-count').addEventListener('input', e => { sim.config.emergencyElevatorCount = Number(e.target.value); rebuildBuilding(true, true); });
+  document.getElementById('sel-em-mode').addEventListener('change', e => {
+    sim.config.emergencyNormalMode = e.target.value;
+    sim.rebalanceWaitingCalls();
+    refreshTelemetryUI();
+  });
   document.getElementById('inp-speed').addEventListener('input', e => { sim.config.maxSpeed = Number(e.target.value); updateHeaderBadges(); });
   document.getElementById('inp-cap').addEventListener('input', e => { sim.config.capacity = Number(e.target.value); updateHeaderBadges(); });
   document.getElementById('inp-rate').addEventListener('input', e => { sim.config.arrivalRatePerMin = Number(e.target.value); updateHeaderBadges(); });
+
+  // Quick Fleet Floor Presets
+  document.getElementById('btn-preset-all').addEventListener('click', () => {
+    sim.config.carConfigs.forEach((cc, i) => {
+      cc.preset = 'all'; cc.allowedFloors = makeAllowedSetForPreset('all', sim.totalFloors, sim.groundIdx);
+      if (sim.elevators[i]) { sim.elevators[i].allowedFloors = cc.allowedFloors; sim.elevators[i].preset = 'all'; }
+    });
+    sim.rebalanceWaitingCalls(); renderCarFloorConfig();
+  });
+  document.getElementById('btn-preset-split').addEventListener('click', () => {
+    const stdCars = sim.config.carConfigs.filter(c => !c.isEmergency);
+    const half = Math.ceil(stdCars.length / 2);
+    let stdIdx = 0;
+    sim.config.carConfigs.forEach((cc, i) => {
+      const p = cc.isEmergency ? 'all' : (stdIdx++ < half ? 'low' : 'high');
+      cc.preset = p; cc.allowedFloors = makeAllowedSetForPreset(p, sim.totalFloors, sim.groundIdx);
+      if (sim.elevators[i]) { sim.elevators[i].allowedFloors = cc.allowedFloors; sim.elevators[i].preset = p; }
+    });
+    sim.rebalanceWaitingCalls(); renderCarFloorConfig();
+  });
+  document.getElementById('btn-preset-oddeven').addEventListener('click', () => {
+    let stdIdx = 0;
+    sim.config.carConfigs.forEach((cc, i) => {
+      const p = cc.isEmergency ? 'all' : (stdIdx++ % 2 === 0 ? 'odd' : 'even');
+      cc.preset = p; cc.allowedFloors = makeAllowedSetForPreset(p, sim.totalFloors, sim.groundIdx);
+      if (sim.elevators[i]) { sim.elevators[i].allowedFloors = cc.allowedFloors; sim.elevators[i].preset = p; }
+    });
+    sim.rebalanceWaitingCalls(); renderCarFloorConfig();
+  });
+
+  // Floor Usage Building Templates
+  document.querySelectorAll('.tpl-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      sim.config.buildingTemplate = btn.dataset.tpl;
+      sim.syncMetadata(false);
+      renderFloorMetaEditor();
+      updateHeaderBadges();
+    });
+  });
 
   document.querySelectorAll('.traffic-btn').forEach(btn => {
     btn.addEventListener('click', () => {
@@ -2019,19 +2630,15 @@
     sim.addLog(T().logManual(sim.formatFloor(f), sim.formatFloor(t), n));
   });
   document.getElementById('btn-burst-up').addEventListener('click', () => {
-    for (let i = 0; i < 15; i++) {
-      const from = sim.config.basementFloors > 0 && Math.random() < 0.35 ? Math.floor(Math.random() * sim.config.basementFloors) : sim.groundIdx;
-      const to = sim.groundIdx + 1 + Math.floor(Math.random() * Math.max(1, sim.config.aboveFloors - 1));
-      sim.spawnPassenger(from, Math.min(to, sim.totalFloors - 1));
-    }
+    const prevPat = sim.config.trafficPattern; sim.config.trafficPattern = 'morning';
+    for (let i = 0; i < 15; i++) { const { from, to } = sim.sampleOriginDest(); sim.spawnPassenger(from, to); }
+    sim.config.trafficPattern = prevPat;
     sim.addLog(T().logBurstUp);
   });
   document.getElementById('btn-burst-down').addEventListener('click', () => {
-    for (let i = 0; i < 15; i++) {
-      const from = sim.groundIdx + 1 + Math.floor(Math.random() * Math.max(1, sim.config.aboveFloors - 1));
-      const to = sim.config.basementFloors > 0 && Math.random() < 0.35 ? Math.floor(Math.random() * sim.config.basementFloors) : sim.groundIdx;
-      sim.spawnPassenger(Math.min(from, sim.totalFloors - 1), to);
-    }
+    const prevPat = sim.config.trafficPattern; sim.config.trafficPattern = 'evening';
+    for (let i = 0; i < 15; i++) { const { from, to } = sim.sampleOriginDest(); sim.spawnPassenger(from, to); }
+    sim.config.trafficPattern = prevPat;
     sim.addLog(T().logBurstDown);
   });
 
@@ -2061,11 +2668,7 @@
     document.getElementById('exaone-payload-preview').textContent = JSON.stringify(buildExaonePromptPayload(), null, 2);
     document.getElementById('exaone-status-pill').textContent = t.statusLocalDone;
     const local = runLocalPolicySearch();
-    displayOptimizationResult({
-      sourceLabel: t.srcLocal, summary: local.summary,
-      baselineAlgo: local.baselineAlgo, baseMetrics: local.baseMetrics,
-      policy: local.bestPolicy, afterMetrics: local.bestMetrics
-    });
+    displayOptimizationResult({ sourceLabel: t.srcLocal, summary: local.summary, baselineAlgo: local.baselineAlgo, baseMetrics: local.baseMetrics, policy: local.bestPolicy, afterMetrics: local.bestMetrics });
   });
 
   document.getElementById('btn-apply-policy').addEventListener('click', () => {
@@ -2090,9 +2693,8 @@
 
   window.addEventListener('themechange', () => { scene.palette = scene.readThemePalette(); drawTrendChart(); });
 
-  // Initialize with English default
   updateTrafficButtons();
-  rebuildBuilding(true);
+  rebuildBuilding(true, false);
   applyLanguage('en');
 
   let prevTs = performance.now();

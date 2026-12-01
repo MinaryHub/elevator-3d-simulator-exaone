@@ -1,0 +1,245 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import vm from 'node:vm';
+import { fileURLToPath } from 'node:url';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const rootDir = path.resolve(__dirname, '..');
+const htmlPath = path.join(rootDir, 'index.html');
+
+function loadSimulationExports() {
+  const html = fs.readFileSync(htmlPath, 'utf8');
+  const scriptMatch = html.match(/<script>([\s\S]*?)<\/script>/);
+  assert.ok(scriptMatch, 'index.html must contain an inline <script> block');
+  const script = scriptMatch[1];
+
+  // Extract pure simulation engine portion up to Section 3 (3D renderer)
+  const startIdx = script.indexOf('const FLOOR_USAGES =');
+  const endIdx = script.indexOf('/* =========================================================\n     3. 3D WEBGL');
+  assert.ok(startIdx !== -1 && endIdx > startIdx, 'Could not locate simulation engine slice in index.html');
+
+  const engineCode = `
+    let currentLang = 'en';
+    ${script.slice(startIdx, endIdx)}
+    module.exports = {
+      FLOOR_USAGES, ALGO_IDS, DEFAULT_AI_POLICY,
+      buildDefaultFloorMeta, makeAllowedSetForPreset,
+      ElevatorSimulation, applyZoneSchemeToConfigs, runHeadlessBenchmark
+    };
+  `;
+
+  const sandbox = { module: { exports: {} }, console, Math, Set, Map, Array, Number, String, Object, JSON };
+  vm.runInNewContext(engineCode, sandbox, { filename: 'elevator-sim-engine.js' });
+  return sandbox.module.exports;
+}
+
+const simMod = loadSimulationExports();
+
+test('index.html inline script parses with valid JS syntax', () => {
+  const html = fs.readFileSync(htmlPath, 'utf8');
+  const scriptMatch = html.match(/<script>([\s\S]*?)<\/script>/);
+  assert.ok(scriptMatch);
+  assert.doesNotThrow(() => new Function(scriptMatch[1]));
+});
+
+test('All 6 dispatch algorithms run deterministically and serve passengers', () => {
+  const baseSim = new simMod.ElevatorSimulation({
+    aboveFloors: 15, basementFloors: 3, floorHeight: 3.6,
+    elevatorCount: 4, emergencyElevatorCount: 1, arrivalRatePerMin: 36
+  }, 42);
+
+  for (const algo of simMod.ALGO_IDS) {
+    const m1 = simMod.runHeadlessBenchmark(baseSim.config, algo, simMod.DEFAULT_AI_POLICY, 120, 202611);
+    const m2 = simMod.runHeadlessBenchmark(baseSim.config, algo, simMod.DEFAULT_AI_POLICY, 120, 202611);
+    assert.equal(m1.served, m2.served, `${algo} must be deterministic`);
+    assert.ok(m1.served > 20, `${algo} should serve >20 pax in 2 min (got ${m1.served})`);
+    assert.ok(Number.isFinite(m1.avgWait) && m1.avgWait >= 0, `${algo} avgWait must be finite`);
+    assert.ok(Number.isFinite(m1.energyPerPax) && m1.energyPerPax > 0, `${algo} energyPerPax must be >0`);
+  }
+});
+
+test('End-to-end 2-leg transfer preserves cumulative wait & ride times', () => {
+  const sim = new simMod.ElevatorSimulation({
+    aboveFloors: 14, basementFloors: 2, floorHeight: 3.6,
+    elevatorCount: 2, emergencyElevatorCount: 0, arrivalRatePerMin: 0,
+    algorithm: 'LOOK'
+  }, 99);
+  sim.headless = true;
+
+  // Car 0 serves low zone (B2..8F), Car 1 serves high zone (1F + 8F..14F) -> B2 to 14F requires transfer
+  simMod.applyZoneSchemeToConfigs(sim.config.carConfigs, 'low_high', sim.totalFloors, sim.groundIdx);
+  sim.reset(99);
+
+  // Move car 0 away from B2 so leg-1 wait > 0
+  sim.elevators[0].levelPos = sim.groundIdx + 4;
+  sim.elevators[1].levelPos = sim.totalFloors - 1;
+
+  const p = sim.spawnPassenger(0, sim.totalFloors - 1);
+  assert.ok(p, 'passenger should spawn');
+  assert.equal(p.finalTo, sim.totalFloors - 1, 'passenger should be routed as 2-leg transfer');
+
+  for (let i = 0; i < 1200; i++) sim.step(0.1);
+  const m = sim.getMetrics();
+  assert.equal(m.served, 1, 'transfer passenger should complete trip');
+  assert.equal(m.transfers, 1, 'transfer counter should record 1 transfer');
+  assert.ok(m.avgWait > 5, `cumulative transfer wait should include leg 1 + leg 2 (got ${m.avgWait})`);
+  assert.ok(m.avgRide > 5, `cumulative transfer ride should include leg 1 + leg 2 (got ${m.avgRide})`);
+});
+
+test('Emergency Mode evacuates 1F waiters immediately, rescues upper floors, and marks completion', () => {
+  const sim = new simMod.ElevatorSimulation({
+    aboveFloors: 10, basementFloors: 2, floorHeight: 3.6,
+    elevatorCount: 2, emergencyElevatorCount: 1, arrivalRatePerMin: 0,
+    algorithm: 'LOOK'
+  }, 123);
+  sim.headless = true;
+
+  // Spawn 2 waiters already at 1F and 2 stranded on 8F
+  sim.spawnPassenger(sim.groundIdx, sim.groundIdx + 5);
+  sim.spawnPassenger(sim.groundIdx, sim.groundIdx + 7);
+  sim.spawnPassenger(sim.groundIdx + 7, sim.groundIdx + 2);
+  sim.spawnPassenger(sim.groundIdx + 7, sim.groundIdx + 1);
+
+  assert.equal(sim.waiting.length, 4);
+  sim.setEmergencyMode(true);
+
+  // 1F waiters must be evacuated immediately, leaving only 2 stranded on 8F
+  assert.equal(sim.waiting.length, 2, '1F waiting passengers must not stay stuck during emergency');
+  assert.equal(sim.emergencyEvacuatedCount, 2, '1F waiters should count as evacuated');
+  assert.equal(sim.emergencyDoneTime, null, 'evacuation not yet complete while upper floor passengers wait');
+
+  for (let i = 0; i < 1500; i++) {
+    sim.step(0.1);
+    if (sim.emergencyDoneTime !== null) break;
+  }
+
+  assert.notEqual(sim.emergencyDoneTime, null, 'emergency evacuation should detect completion');
+  assert.equal(sim.waiting.length, 0);
+  assert.equal(sim.emergencyEvacuatedCount, 4, 'all 4 passengers evacuated to 1F');
+});
+
+test('Isolated / unserved floor detection ignores mechanical floors and avoids spawning on isolated floors', () => {
+  const sim = new simMod.ElevatorSimulation({
+    aboveFloors: 10, basementFloors: 1, floorHeight: 3.6,
+    elevatorCount: 2, emergencyElevatorCount: 0, arrivalRatePerMin: 0
+  }, 7);
+  sim.headless = true;
+
+  const targetLvl = sim.groundIdx + 5; // 6F
+  const mechLvl = sim.groundIdx + 4;   // 5F
+  sim.config.floorMeta[mechLvl].usage = 'mechanical';
+  sim.config.floorMeta[mechLvl].occupants = 0;
+
+  for (const cc of sim.config.carConfigs) {
+    cc.allowedFloors.delete(targetLvl);
+    cc.allowedFloors.delete(mechLvl);
+  }
+  sim.elevators.forEach((car, i) => { car.allowedFloors = sim.config.carConfigs[i].allowedFloors; });
+
+  const unserved = Array.from(sim.getUnservedFloors());
+  assert.deepEqual(unserved, [targetLvl], 'should flag non-mechanical unserved floor and ignore mechanical floor');
+
+  for (let i = 0; i < 60; i++) {
+    const { from, to } = sim.sampleOriginDest();
+    assert.notEqual(from, targetLvl, 'sampleOriginDest should skip unserved origin');
+    assert.notEqual(to, targetLvl, 'sampleOriginDest should skip unserved destination');
+  }
+});
+
+test('O(1) metrics & bounded 3-min sliding window stay capped over 1,000+ served passengers', () => {
+  const sim = new simMod.ElevatorSimulation({
+    aboveFloors: 10, basementFloors: 1, floorHeight: 3.6,
+    elevatorCount: 6, emergencyElevatorCount: 2, arrivalRatePerMin: 90,
+    maxSpeed: 6.0, capacity: 20, algorithm: 'LOOK'
+  }, 555);
+  sim.headless = true;
+
+  // Simulate 15 minutes at 0.2s step
+  for (let i = 0; i < 4500; i++) sim.step(0.2);
+  const m = sim.getMetrics();
+  assert.ok(m.served >= 1000, `expected >= 1000 served pax, got ${m.served}`);
+  assert.ok(sim.recentCompleted.length <= 600, `recentCompleted must stay bounded (<=600), got ${sim.recentCompleted.length}`);
+  assert.ok(m.avgWait > 0 && Number.isFinite(m.recentAvgWait));
+});
+
+test('runHeadlessBenchmark supports optional zoneScheme evaluation', () => {
+  const baseSim = new simMod.ElevatorSimulation({
+    aboveFloors: 20, basementFloors: 3, floorHeight: 3.6,
+    elevatorCount: 4, emergencyElevatorCount: 1, arrivalRatePerMin: 42
+  }, 11);
+  const mKeep = simMod.runHeadlessBenchmark(baseSim.config, 'EXAONE_AI', simMod.DEFAULT_AI_POLICY, 90, 777, 'keep');
+  const mSplit = simMod.runHeadlessBenchmark(baseSim.config, 'EXAONE_AI', simMod.DEFAULT_AI_POLICY, 90, 777, 'low_high');
+  assert.ok(mKeep.served > 10 && mSplit.served > 10);
+});
+
+function createMockRes() {
+  const headers = {};
+  const res = {
+    statusCode: 200,
+    headers,
+    body: null,
+    setHeader(k, v) { headers[k.toLowerCase()] = v; },
+    status(code) { this.statusCode = code; return this; },
+    json(obj) { this.body = obj; return this; },
+    send(val) { this.body = val; return this; },
+    end() { return this; }
+  };
+  return res;
+}
+
+for (const [name, relPath] of [['EXAONE proxy', '../api/exaone.js'], ['Gemini proxy', '../api/gemini.js']]) {
+  test(`${name} enforces method, origin, API key, payload size, and rate limit`, async () => {
+    const mod = await import(relPath);
+    const handler = mod.default;
+
+    // 1. Disallowed cross-origin -> 403
+    const res403 = createMockRes();
+    await handler({ method: 'POST', headers: { host: 'sim.vercel.app', origin: 'https://evil.example' }, body: {} }, res403);
+    assert.equal(res403.statusCode, 403);
+
+    // 2. OPTIONS preflight same-origin -> 204
+    const res204 = createMockRes();
+    await handler({ method: 'OPTIONS', headers: { host: 'sim.vercel.app', origin: 'https://sim.vercel.app' } }, res204);
+    assert.equal(res204.statusCode, 204);
+
+    // 3. GET -> 405
+    const res405 = createMockRes();
+    await handler({ method: 'GET', headers: { host: 'sim.vercel.app' } }, res405);
+    assert.equal(res405.statusCode, 405);
+
+    // 4. Missing API key -> 401
+    const res401 = createMockRes();
+    await handler({
+      method: 'POST',
+      headers: { host: 'sim.vercel.app', 'x-forwarded-for': `10.0.0.${name.length}` },
+      body: { model: 'test' }
+    }, res401);
+    assert.equal(res401.statusCode, 401);
+
+    // 5. Oversized payload (>64KB) -> 413
+    const res413 = createMockRes();
+    await handler({
+      method: 'POST',
+      headers: {
+        host: 'sim.vercel.app',
+        authorization: 'Bearer dummy-test-key',
+        'x-goog-api-key': 'dummy-test-key',
+        'x-forwarded-for': `10.0.1.${name.length}`
+      },
+      body: { pad: 'x'.repeat(70 * 1024) }
+    }, res413);
+    assert.equal(res413.statusCode, 413);
+
+    // 6. Rate limit (>20 req/min/IP) -> 429 + Retry-After
+    const ip = `10.0.2.${name.length}`;
+    let lastRes;
+    for (let i = 0; i < 21; i++) {
+      lastRes = createMockRes();
+      await handler({ method: 'POST', headers: { host: 'sim.vercel.app', 'x-forwarded-for': ip }, body: {} }, lastRes);
+    }
+    assert.equal(lastRes.statusCode, 429);
+    assert.ok(Number(lastRes.headers['retry-after']) > 0);
+  });
+}

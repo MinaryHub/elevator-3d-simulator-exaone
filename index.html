@@ -183,6 +183,16 @@
     .occ-input { width: 100%; padding: 3px 6px; border-radius: 6px; border: 1px solid var(--border); background: var(--content); font-size: 12px; text-align: right; }
 
     .pre-box { margin: 0; padding: 8px; border-radius: 7px; border: 1px solid var(--border); background: var(--card); font-size: 12px; overflow: auto; max-height: 160px; }
+    .warn-banner {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 8px 10px; border-radius: 8px; font-size: 12px; line-height: 1.35;
+      background: rgba(245, 158, 11, 0.14); border: 1px solid rgba(245, 158, 11, 0.55); color: var(--fg);
+    }
+    .hud-pill-ok { background: rgba(16, 185, 129, 0.92); color: #ffffff; border-color: #34d399; font-weight: 650; }
+    select.cam-btn { appearance: auto; max-width: 128px; }
+    .cmp-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    .cmp-table th, .cmp-table td { padding: 4px 5px; text-align: right; border-bottom: 1px solid color-mix(in srgb, var(--border) 65%, transparent); }
+    .cmp-table th:first-child, .cmp-table td:first-child { text-align: left; }
     .scroll-thin::-webkit-scrollbar { width: 6px; height: 6px; }
     .scroll-thin::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--muted) 35%, transparent); border-radius: 99px; }
   </style>
@@ -244,6 +254,7 @@
               <button data-cam="basement" class="cam-btn" id="t-cam-basement">Basement</button>
               <button data-cam="front" class="cam-btn" id="t-cam-front">Front Cutaway</button>
               <button id="btn-autorotate" class="cam-btn">Auto-Orbit</button>
+              <select id="sel-follow-car" class="cam-btn" aria-label="Follow Elevator"></select>
             </div>
 
             <div class="overlay-bottom">
@@ -329,6 +340,22 @@
 
         <!-- Tab 1: Building & Algorithm -->
         <div id="panel-config" class="tab-panel scroll-thin">
+          <div>
+            <div class="sec-head">
+              <h2 id="t-sec-scen" class="sec-title">Scenarios &amp; Config JSON</h2>
+              <div style="display:flex;gap:6px;">
+                <button id="btn-export-json" class="link-btn">Export JSON</button>
+                <button id="btn-import-json" class="link-btn">Import</button>
+                <input id="inp-import-json" type="file" accept="application/json,.json" class="hidden" />
+              </div>
+            </div>
+            <div class="grid-3">
+              <button data-scenario="office30" class="btn btn-sm scenario-btn" id="t-scen-office">Office 30F/B6</button>
+              <button data-scenario="mixed24" class="btn btn-sm scenario-btn" id="t-scen-mixed">Mixed 24F/B5</button>
+              <button data-scenario="hospital14" class="btn btn-sm scenario-btn" id="t-scen-hosp">Hospital 14F/B3</button>
+            </div>
+          </div>
+
           <div>
             <div class="sec-head">
               <h2 id="t-sec-bldg" class="sec-title">Building Above &amp; Underground Height</h2>
@@ -427,6 +454,10 @@
                 <button id="btn-preset-oddeven" class="link-btn">Odd/Even</button>
               </div>
             </div>
+            <div id="unserved-warning" class="hidden warn-banner" style="margin-bottom:8px;">
+              <span id="unserved-warning-text"></span>
+              <button id="btn-autofix-floors" class="btn btn-sm" style="white-space:nowrap;">Auto-Fix</button>
+            </div>
             <div id="car-floor-list" class="subcard pad-md stack-sm"></div>
           </div>
 
@@ -473,12 +504,9 @@
               </label>
               <div class="grid-2">
                 <label>
-                  <span id="t-ex-model" class="muted" style="display:block;margin-bottom:3px;">Model ID</span>
-                  <select id="exaone-model" class="select input-full mono">
-                    <option value="k-exaone_v2.5">k-exaone_v2.5</option>
-                    <option value="exaone-4.0-32b">exaone-4.0-32b</option>
-                    <option value="exaone-3.5-32b-instruct">exaone-3.5-32b-instruct</option>
-                  </select>
+                  <span id="t-ex-model" class="muted" style="display:block;margin-bottom:3px;">Model ID (Select or Type)</span>
+                  <input id="exaone-model" type="text" list="ai-model-list" value="k-exaone_v2.5" class="input input-full mono" />
+                  <datalist id="ai-model-list"></datalist>
                 </label>
                 <label>
                   <span id="t-ex-effort" class="muted" style="display:block;margin-bottom:3px;">Reasoning Effort</span>
@@ -520,6 +548,14 @@
                 <button id="btn-revert-policy" class="btn">Revert</button>
               </div>
             </div>
+          </div>
+
+          <div id="ai-compare-wrap" class="hidden subcard pad-md stack-xs">
+            <div class="row-between">
+              <span id="t-cmp-title" style="font-weight:650;">Provider Comparison (EXAONE vs Gemini vs Local)</span>
+              <button id="btn-clear-compare" class="link-btn muted">Clear</button>
+            </div>
+            <div id="ai-compare-body"></div>
           </div>
 
           <details class="subcard pad-md">
@@ -582,8 +618,12 @@
       emBtnOff: 'Emergency Mode', emBtnOn: 'Stop Emergency',
       emAlert: 'EMERGENCY RESCUE ACTIVE · Passenger Cars Recalled to 1F',
       emAlertNoCar: 'EMERGENCY MODE · No Emergency Elevator Installed!',
+      emEvacDone: (sec, n) => `EVACUATION COMPLETE in ${sec.toFixed(1)}s (${n} evacuated to 1F)`,
       themeLight: 'Light', themeDark: 'Dark',
       camOverview: 'Overview', camLobby: 'Lobby 1F', camBasement: 'Basement', camFront: 'Front Cutaway', camAuto: 'Auto-Orbit',
+      followOff: 'Follow: Off', followCar: name => `Follow: ${name}`,
+      secScen: 'Scenarios & Config JSON', btnExport: 'Export JSON', btnImport: 'Import',
+      scenOffice: 'Office 30F/B6', scenMixed: 'Mixed 24F/B5', scenHosp: 'Hospital 14F/B3',
       hint: 'Drag: 3D Orbit · Right-Drag/Shift: Pan · Scroll: Zoom',
       legUp: 'Up', legDown: 'Down', legDoors: 'Boarding', legEm: 'Emergency Car',
       manualLbl: 'Manual Call', dispatch: 'Dispatch', burstUp: 'Morning Rush +15', burstDown: 'Evening Rush +15',
@@ -618,6 +658,8 @@
       stateUp: 'Rising', stateDown: 'Descending', stateIdle: 'Idle', stateDoors: 'Boarding', stateRecall: '1F Fire Recall', stateRescue: 'RESCUE', stateStandby: 'EM Standby',
       secCarFloors: 'Per-Elevator Serviceable Floors',
       presetAll: 'All', presetSplit: 'Low/High', presetOddEven: 'Odd/Even',
+      unservedWarn: list => `Isolated floors with no active elevator: ${list}`,
+      btnAutoFix: 'Auto-Fix',
       carPresets: { all: 'All Floors', low: 'Low Zone', high: 'High Zone (+1F)', odd: 'Odd (+1F)', even: 'Even (+1F)', custom: 'Custom' },
       floorsCount: (n, tot) => `${n}/${tot}F`,
       editFloors: 'Floors',
@@ -627,7 +669,7 @@
       colFloor: 'Floor', colUsage: 'Floor Usage', colOcc: 'Occupants',
       exCfg: 'AI API Configuration', exIdle: 'Idle',
       exUrl: 'API Endpoint (Vercel Proxy / Direct)',
-      exModel: 'Model ID', exEffort: 'Reasoning / Thinking',
+      exModel: 'Model ID (Select or Type)', exEffort: 'Reasoning / Thinking',
       exKeyExaone: 'EXAONE API Key (Bearer Token, optional if set in Vercel env)',
       exKeyGemini: 'Gemini API Key (AIza..., optional if set in Vercel env)',
       exKeyPhExaone: 'Enter LG AI Research EXAONE API Key',
@@ -638,6 +680,8 @@
       exDefaultSummary: 'Sends building height, emergency cars, per-car floor restrictions, per-floor usage & occupancy, and live congestion telemetry to EXAONE or Gemini to synthesize optimal dispatch weights and idle staging—verified via same-seed A/B simulation.',
       abWait: 'Avg Wait', abMax: 'Max Wait', abEnergy: 'Energy/Pax',
       applyPolicy: 'Apply AI Policy Live', revertPolicy: 'Revert',
+      cmpTitle: 'Provider Comparison (EXAONE vs Gemini vs Local)',
+      cmpColProv: 'Provider', cmpColWait: 'Avg Wait', cmpColMax: 'Max', cmpColEnergy: 'Wh/Pax', cmpColDelta: 'vs Base',
       exDetails: 'API Request Payload & Vercel Proxy Guide',
       exGuide: 'On Vercel, /api/exaone proxies EXAONE (EXAONE_API_KEY) and /api/gemini proxies Google Gemini (GEMINI_API_KEY) without CORS errors. Gemini also supports direct browser calls via generativelanguage.googleapis.com.',
       secHeat: 'Live Floor Demand Heatmap', heatSub: 'Usage · Occupants · Wait',
@@ -647,6 +691,8 @@
       benchRow: (w, mx, e) => `Wait ${w}s · Max ${mx}s · ${e}Wh`,
       paramBaseline: 'Baseline', paramPark: 'Idle Pre-Position Floors', paramSplit: 'High-Rise Express Split',
       paramSplitOff: 'Disabled (All-Floor)', paramCluster: 'Dest Cluster / Stop Penalty', paramDwell: 'Door Dwell Scale',
+      paramZoneScheme: 'Recommended Car Zoning',
+      zoneSchemes: { keep: 'Keep Current', all: 'All Floors', low_high: 'Low / High Split', odd_even: 'Odd / Even Split' },
       statusCalling: p => `Calling ${p === 'gemini' ? 'Gemini' : 'EXAONE'} API...`,
       statusOk: p => `${p === 'gemini' ? 'Gemini' : 'EXAONE'} API Connected`,
       statusLocalDone: 'Local Optimizer Done', statusApplied: 'AI Policy Active',
@@ -659,7 +705,12 @@
       logTransfer: (f, m, t) => `Transfer routed: ${f} → ${m} (transfer) → ${t}`,
       logNoService: (f, t) => `No elevator serves route ${f} → ${t} (check Cars & Floors)`,
       logEmOn: n => `EMERGENCY MODE ACTIVATED: Passenger cars recalled to 1F, ${n} emergency car(s) on rescue duty.`,
+      logEmDone: (sec, n) => `EVACUATION COMPLETE in ${sec.toFixed(1)}s (${n} passenger(s) safely evacuated to 1F).`,
       logEmOff: 'Emergency Mode deactivated. Normal dispatch resumed.',
+      logAutoFixed: n => `Auto-fixed ${n} isolated floor(s) by enabling service on passenger cars.`,
+      logScenario: name => `Loaded scenario preset: ${name}`,
+      logImported: 'Imported building & fleet JSON configuration.',
+      logImportErr: 'Failed to import JSON configuration (invalid format).',
       logBurstUp: 'Morning rush burst: +15 passengers spawned by floor occupancy',
       logBurstDown: 'Evening rush burst: +15 passengers spawned by floor occupancy',
       logAiApplied: 'Applied AI optimized dispatch policy live.',
@@ -689,8 +740,12 @@
       emBtnOff: '비상/화재 운전', emBtnOn: '비상 운전 해제',
       emAlert: '비상/화재 운전 가동중 · 일반 호기 1F 피난 복귀',
       emAlertNoCar: '비상 운전 가동중 · 설치된 비상용 엘리베이터가 없습니다!',
+      emEvacDone: (sec, n) => `전원 대피 완료 (${sec.toFixed(1)}초 · ${n}명 1F 대피)`,
       themeLight: '라이트', themeDark: '다크',
       camOverview: '전체', camLobby: '로비 1F', camBasement: '지하층', camFront: '정면 단면', camAuto: '자동회전',
+      followOff: '추적: 해제', followCar: name => `추적: ${name}`,
+      secScen: '시나리오 프리셋 · 설정 저장/불러오기', btnExport: 'JSON 내보내기', btnImport: '불러오기',
+      scenOffice: '오피스 30F/B6', scenMixed: '주상복합 24F/B5', scenHosp: '병원 14F/B3',
       hint: '드래그: 3D 회전 · 우클릭/Shift+드래그: 이동 · 휠: 확대/축소',
       legUp: '상승', legDown: '하강', legDoors: '승하차', legEm: '비상용 엘베',
       manualLbl: '수동 호출', dispatch: '호출 생성', burstUp: '출근 러시 +15명', burstDown: '퇴근 러시 +15명',
@@ -725,6 +780,8 @@
       stateUp: '상승중', stateDown: '하강중', stateIdle: '대기', stateDoors: '승하차', stateRecall: '1F 화재복귀', stateRescue: '비상구조', stateStandby: '비상대기',
       secCarFloors: '호기별 이동 가능 층 설정',
       presetAll: '전층', presetSplit: '저·고층 분할', presetOddEven: '홀·짝수층',
+      unservedWarn: list => `운행 가능한 엘리베이터가 없는 고립층 감지: ${list}`,
+      btnAutoFix: '자동 복구',
       carPresets: { all: '전층 운행', low: '저층부 전용', high: '고층부 (+1F)', odd: '홀수층 (+1F)', even: '짝수층 (+1F)', custom: '직접 선택' },
       floorsCount: (n, tot) => `${n}/${tot}층`,
       editFloors: '층 선택',
@@ -734,7 +791,7 @@
       colFloor: '층', colUsage: '층별 용도', colOcc: '상주인원',
       exCfg: 'AI API 연동 설정', exIdle: '대기중',
       exUrl: 'API 엔드포인트 (Vercel 프록시 / 직접 호출)',
-      exModel: '모델 ID', exEffort: '추론 강도 (Reasoning / Thinking)',
+      exModel: '모델 ID (선택 또는 직접 입력)', exEffort: '추론 강도 (Reasoning / Thinking)',
       exKeyExaone: 'EXAONE API Key (Vercel 환경변수 EXAONE_API_KEY 설정 시 생략 가능)',
       exKeyGemini: 'Gemini API Key (AIza..., Vercel 환경변수 GEMINI_API_KEY 설정 시 생략 가능)',
       exKeyPhExaone: 'LG AI Research 발급 EXAONE API 키 입력',
@@ -745,6 +802,8 @@
       exDefaultSummary: '현재 빌딩의 지상·지하 높이, 비상용 호기, 호기별 운행 가능 층 제약, 층별 용도 및 상주인원 분포를 EXAONE 또는 Gemini 모델에 전달해 최적 배차 정책을 산출하고 동일 시드 A/B 시뮬레이션으로 개선율을 검증합니다.',
       abWait: '평균 대기', abMax: '최대 대기', abEnergy: '에너지 효율',
       applyPolicy: 'AI 최적화 정책 실시간 적용', revertPolicy: '이전 복원',
+      cmpTitle: '모델별 결과 비교 (EXAONE vs Gemini vs 로컬)',
+      cmpColProv: '엔진', cmpColWait: '평균대기', cmpColMax: '최대', cmpColEnergy: 'Wh/인', cmpColDelta: '개선율',
       exDetails: 'API 요청 페이로드 & Vercel 프록시 안내',
       exGuide: 'Vercel 배포 시 /api/exaone(EXAONE_API_KEY) 및 /api/gemini(GEMINI_API_KEY) 서버리스 함수가 CORS 오류 없이 자동 중계합니다. Gemini API는 브라우저에서 generativelanguage.googleapis.com 직접 호출도 지원합니다.',
       secHeat: '층별 실시간 대기 · 호출 히트맵', heatSub: '용도 · 상주인원 · 대기',
@@ -754,6 +813,8 @@
       benchRow: (w, mx, e) => `대기 ${w}s · 최대 ${mx}s · ${e}Wh`,
       paramBaseline: '비교 기준', paramPark: '유휴 선제배치 층', paramSplit: '고층 급행 분리층',
       paramSplitOff: '비활성 (전층 통합)', paramCluster: '목적층 클러스터 / 정차 페널티', paramDwell: '도어 체류 최적화 배율',
+      paramZoneScheme: 'AI 추천 호기 분할',
+      zoneSchemes: { keep: '현재 유지', all: '전층 운행', low_high: '저·고층 분할', odd_even: '홀·짝수층 분할' },
       statusCalling: p => `${p === 'gemini' ? 'Gemini' : 'EXAONE'} API 호출중...`,
       statusOk: p => `${p === 'gemini' ? 'Gemini' : 'EXAONE'} API 연결 성공`,
       statusLocalDone: '로컬 최적화 완료', statusApplied: 'AI 정책 적용중',
@@ -766,7 +827,12 @@
       logTransfer: (f, m, t) => `환승 배차: ${f} → ${m}(환승) → ${t}`,
       logNoService: (f, t) => `운행 가능 호기 없음: ${f} → ${t} (호기·층설정 확인)`,
       logEmOn: n => `비상/화재 운전 가동: 일반 호기 1F 피난 복귀, 비상용 ${n}대 구조 투입.`,
+      logEmDone: (sec, n) => `전원 대피 완료! (${sec.toFixed(1)}초 소요, 총 ${n}명 1F 대피 완료)`,
       logEmOff: '비상/화재 운전 해제. 일반 배차 운전으로 복귀했습니다.',
+      logAutoFixed: n => `고립층 ${n}개에 일반 호기 정차 권한을 자동 복구했습니다.`,
+      logScenario: name => `시나리오 프리셋 적용: ${name}`,
+      logImported: '빌딩·호기 JSON 설정을 불러왔습니다.',
+      logImportErr: 'JSON 설정 파일 형식이 올바르지 않습니다.',
       logBurstUp: '상주인원 기반 출근 러시 승객 15명 일괄 호출',
       logBurstDown: '상주인원 기반 퇴근 러시 승객 15명 일괄 호출',
       logAiApplied: 'AI 최적화 정책을 실시간 시뮬레이션에 적용했습니다.',
@@ -827,7 +893,12 @@
       let usage = 'office';
       if (rel < 0) usage = 'parking';
       else if (rel === 0) usage = 'lobby';
-      else if (template === 'residential') {
+      else if (template === 'hospital') {
+        if (rel === 1 || rel === 2) usage = 'retail';
+        else if (rel === 3 && aboveFloors >= 6) usage = 'restaurant';
+        else if (rel === aboveFloors - 1 && aboveFloors >= 6) usage = 'executive';
+        else usage = 'residential';
+      } else if (template === 'residential') {
         if (rel === 1 && aboveFloors >= 5) usage = 'retail';
         else if (aboveFloors >= 16 && rel === Math.floor(aboveFloors / 2)) usage = 'mechanical';
         else usage = 'residential';
@@ -933,7 +1004,11 @@
     reset(seed) {
       if (seed !== undefined) this.rng = mulberry32(seed);
       this.time = 0; this.spawnAccum = 0; this.nextPassengerId = 1;
-      this.waiting = []; this.completed = []; this.recentExits = [];
+      this.waiting = []; this.recentCompleted = []; this.recentExits = [];
+      this.completedCount = 0; this.completedWaitSum = 0; this.completedRideSum = 0;
+      this.completedMaxWait = 0; this.transferCount = 0;
+      this.emergencyStartTime = this.config.emergencyActive ? 0 : null;
+      this.emergencyDoneTime = null; this.emergencyEvacuatedCount = 0;
       this.floorDemandUp = new Array(this.totalFloors).fill(0);
       this.floorDemandDown = new Array(this.totalFloors).fill(0);
       this.totalEnergyWh = 0; this.totalTravelMeters = 0; this.logs = [];
@@ -975,12 +1050,65 @@
       return car.allowedFloors.has(lvl);
     }
 
+    isFloorServed(lvl) {
+      return this.elevators.some(c => this.carCanServe(c, lvl));
+    }
+
+    getUnservedFloors() {
+      const unserved = [];
+      for (let lvl = 0; lvl < this.totalFloors; lvl++) {
+        const fm = this.config.floorMeta[lvl];
+        if (fm && fm.usage === 'mechanical') continue;
+        if (!this.isFloorServed(lvl)) unserved.push(lvl);
+      }
+      return unserved;
+    }
+
+    recordCompletion(totalWait, totalRide, transfers = 0) {
+      const w = Math.max(0, totalWait), r = Math.max(0, totalRide);
+      this.completedCount++;
+      this.completedWaitSum += w;
+      this.completedRideSum += r;
+      if (w > this.completedMaxWait) this.completedMaxWait = w;
+      this.transferCount += transfers;
+      this.recentCompleted.push({ t: this.time, wait: w, ride: r });
+      this.pruneRecentCompleted();
+    }
+
+    pruneRecentCompleted() {
+      const cutoff = this.time - 180;
+      let drop = 0;
+      while (drop < this.recentCompleted.length && (this.recentCompleted[drop].t < cutoff || (this.recentCompleted.length - drop) > 600)) {
+        drop++;
+      }
+      if (drop > 0) this.recentCompleted.splice(0, drop);
+    }
+
+    checkEmergencyComplete() {
+      if (!this.config.emergencyActive || this.emergencyDoneTime !== null) return false;
+      const anyOnboard = this.elevators.some(c => c.passengers.length > 0);
+      if (this.waiting.length === 0 && !anyOnboard) {
+        this.emergencyDoneTime = Math.max(0, this.time - (this.emergencyStartTime ?? this.time));
+        this.addLog(T().logEmDone(this.emergencyDoneTime, this.emergencyEvacuatedCount));
+        return true;
+      }
+      return false;
+    }
+
     setEmergencyMode(active) {
       this.config.emergencyActive = active;
       if (active) {
+        this.emergencyStartTime = this.time;
+        this.emergencyDoneTime = null;
+        this.emergencyEvacuatedCount = 0;
         // Recall passenger cars to 1F, redirect emergency cars to rescue all waiting passengers to 1F
         for (const car of this.elevators) {
           car.assignedCalls.clear();
+          for (const p of car.passengers) {
+            p.to = this.groundIdx;
+            p.finalTo = null;
+            p.dir = this.groundIdx >= car.levelPos ? 1 : -1;
+          }
           if (!car.isEmergency) {
             car.stops = new Set([this.groundIdx]);
             car.targetLevel = this.groundIdx;
@@ -989,15 +1117,28 @@
             }
           }
         }
+        const stillStranded = [];
         for (const p of this.waiting) {
           p.assignedCar = null;
+          p.finalTo = null;
+          if (p.from === this.groundIdx) {
+            // Already at 1F lobby: immediately evacuate without leaving stuck in waiting queue
+            const totalWait = (p.priorWait || 0) + (this.time - p.spawnTime);
+            this.recordCompletion(totalWait, p.priorRide || 0, p.transfers || 0);
+            this.emergencyEvacuatedCount++;
+            continue;
+          }
           p.to = this.groundIdx;
           p.dir = p.to > p.from ? 1 : -1;
-          p.finalTo = null;
-          if (p.from !== this.groundIdx) this.assignCall(p);
+          stillStranded.push(p);
         }
+        this.waiting = stillStranded;
+        for (const p of this.waiting) this.assignCall(p);
         this.addLog(T().logEmOn(this.config.emergencyElevatorCount));
+        this.checkEmergencyComplete();
       } else {
+        this.emergencyStartTime = null;
+        this.emergencyDoneTime = null;
         for (const p of this.waiting) { p.assignedCar = null; this.assignCall(p); }
         this.addLog(T().logEmOff);
       }
@@ -1016,7 +1157,12 @@
         const w = Math.max(0, weightFn(lvl, this.config.floorMeta[lvl]));
         weights[lvl] = w; total += w;
       }
-      if (total <= 0) return Math.floor(this.rng() * this.totalFloors);
+      if (total <= 0) {
+        const served = [];
+        for (let lvl = 0; lvl < this.totalFloors; lvl++) if (this.isFloorServed(lvl)) served.push(lvl);
+        if (served.length > 0) return served[Math.floor(this.rng() * served.length)];
+        return Math.floor(this.rng() * this.totalFloors);
+      }
       let roll = this.rng() * total;
       for (let lvl = 0; lvl < this.totalFloors; lvl++) {
         roll -= weights[lvl];
@@ -1028,21 +1174,25 @@
     sampleOriginDest() {
       const pat = this.config.trafficPattern, g = this.groundIdx, r = this.rng;
       const pickEntry = () => this.pickWeightedFloor((lvl, m) => {
+        if (!this.isFloorServed(lvl)) return 0;
         if (m.usage === 'lobby') return 70;
         if (m.usage === 'parking') return 18 + m.occupants * 0.4;
         return 0;
       });
       const pickOccupiedUpper = () => this.pickWeightedFloor((lvl, m) => {
+        if (!this.isFloorServed(lvl)) return 0;
         if (m.usage === 'mechanical' || m.usage === 'lobby' || m.usage === 'parking') return 0;
         return Math.max(2, m.occupants);
       });
       const pickDiningOrEntry = () => this.pickWeightedFloor((lvl, m) => {
+        if (!this.isFloorServed(lvl)) return 0;
         if (m.usage === 'restaurant') return 90 + m.occupants;
         if (m.usage === 'lobby') return 55;
         if (m.usage === 'retail') return 35;
         return 0;
       });
       const pickAnyWeighted = () => this.pickWeightedFloor((lvl, m) => {
+        if (!this.isFloorServed(lvl)) return 0;
         if (m.usage === 'mechanical') return 0;
         if (m.usage === 'lobby') return 30 + m.occupants * 0.5;
         return Math.max(3, m.occupants);
@@ -1065,12 +1215,17 @@
       }
       if (from === to) {
         to = from === g ? pickOccupiedUpper() : g;
-        if (from === to) to = (from + 1) % this.totalFloors;
+        if (from === to) {
+          for (let lvl = 0; lvl < this.totalFloors; lvl++) {
+            if (lvl !== from && this.isFloorServed(lvl)) { to = lvl; break; }
+          }
+          if (from === to) to = (from + 1) % this.totalFloors;
+        }
       }
       return { from, to };
     }
 
-    spawnPassenger(from, to, isSecondLeg = false) {
+    spawnPassenger(from, to, isSecondLeg = false, transferMeta = null) {
       if (from === to) return null;
       from = clamp(from, 0, this.totalFloors - 1);
       to = clamp(to, 0, this.totalFloors - 1);
@@ -1080,7 +1235,12 @@
       const dir = to > from ? 1 : -1;
       const p = {
         id: this.nextPassengerId++, from, to, finalTo: null, dir,
-        spawnTime: this.time, boardTime: null, arriveTime: null, assignedCar: null,
+        spawnTime: this.time,
+        originSpawnTime: transferMeta ? transferMeta.originSpawnTime : this.time,
+        priorWait: transferMeta ? transferMeta.priorWait : 0,
+        priorRide: transferMeta ? transferMeta.priorRide : 0,
+        transfers: transferMeta ? transferMeta.transfers : 0,
+        boardTime: null, arriveTime: null, assignedCar: null,
         slotOffset: (this.rng() - 0.5) * 0.9, isTransferLeg: isSecondLeg
       };
       this.waiting.push(p);
@@ -1322,10 +1482,22 @@
         const shouldExit = p.to === floorLvl || (this.config.emergencyActive && floorLvl === this.groundIdx);
         if (shouldExit) {
           p.arriveTime = this.time;
+          const legWait = (p.boardTime ?? this.time) - p.spawnTime;
+          const legRide = this.time - (p.boardTime ?? this.time);
           if (p.finalTo !== null && !this.config.emergencyActive && floorLvl !== p.finalTo) {
-            transferSpawns.push({ from: floorLvl, to: p.finalTo });
+            transferSpawns.push({
+              from: floorLvl,
+              to: p.finalTo,
+              meta: {
+                originSpawnTime: p.originSpawnTime ?? p.spawnTime,
+                priorWait: (p.priorWait || 0) + legWait,
+                priorRide: (p.priorRide || 0) + legRide,
+                transfers: (p.transfers || 0) + 1
+              }
+            });
           } else {
-            this.completed.push(p);
+            this.recordCompletion((p.priorWait || 0) + legWait, (p.priorRide || 0) + legRide, p.transfers || 0);
+            if (this.config.emergencyActive) this.emergencyEvacuatedCount++;
           }
           exited++;
           if (!this.headless) this.recentExits.push({ carId: car.id, lvl: floorLvl, age: 0, dirX: this.rng() < 0.5 ? -1 : 1 });
@@ -1352,8 +1524,8 @@
       }
       this.waiting = stillWaiting;
 
-      // Spawn 2nd leg for transfer passengers
-      for (const tr of transferSpawns) this.spawnPassenger(tr.from, tr.to, true);
+      // Spawn 2nd leg for transfer passengers while preserving cumulative wait & ride time
+      for (const tr of transferSpawns) this.spawnPassenger(tr.from, tr.to, true, tr.meta);
 
       if (exited > 0 || boarded > 0) {
         this.addLog(T().logStop(car.name, this.formatFloor(floorLvl), exited, boarded, car.passengers.length, this.config.capacity));
@@ -1374,7 +1546,10 @@
           this.spawnPassenger(from, to);
         }
       }
-      if (Math.floor(this.time / 2) !== Math.floor((this.time - dt) / 2)) this.rebalanceWaitingCalls();
+      if (Math.floor(this.time / 2) !== Math.floor((this.time - dt) / 2)) {
+        this.rebalanceWaitingCalls();
+        this.pruneRecentCompleted();
+      }
 
       const baseMaxSpeedFloors = this.config.maxSpeed / this.config.floorHeight;
       const accelFloors = this.config.accel / this.config.floorHeight;
@@ -1450,6 +1625,9 @@
           if (car.stateTimer <= 0) { car.doorOpen = 0; car.state = 'IDLE'; }
         }
       }
+      if (this.config.emergencyActive && this.emergencyDoneTime === null) {
+        this.checkEmergencyComplete();
+      }
       if (!this.headless && this.recentExits.length > 0) {
         for (let i = this.recentExits.length - 1; i >= 0; i--) {
           this.recentExits[i].age += dt;
@@ -1459,28 +1637,57 @@
     }
 
     getMetrics() {
-      let waitSum = 0, waitCount = 0, maxWait = 0, rideSum = 0, rideCount = 0;
-      for (const p of this.completed) {
-        const w = p.boardTime - p.spawnTime, r = p.arriveTime - p.boardTime;
-        waitSum += w; waitCount++; if (w > maxWait) maxWait = w; rideSum += r; rideCount++;
-      }
+      let waitSum = this.completedWaitSum, waitCount = this.completedCount, maxWait = this.completedMaxWait;
       for (const car of this.elevators) {
-        for (const p of car.passengers) { const w = p.boardTime - p.spawnTime; waitSum += w; waitCount++; if (w > maxWait) maxWait = w; }
+        for (const p of car.passengers) {
+          const w = (p.priorWait || 0) + ((p.boardTime ?? this.time) - p.spawnTime);
+          waitSum += w; waitCount++; if (w > maxWait) maxWait = w;
+        }
       }
-      for (const p of this.waiting) { const w = this.time - p.spawnTime; waitSum += w; waitCount++; if (w > maxWait) maxWait = w; }
+      for (const p of this.waiting) {
+        const w = (p.priorWait || 0) + (this.time - p.spawnTime);
+        waitSum += w; waitCount++; if (w > maxWait) maxWait = w;
+      }
+      let recentSum = 0;
+      for (const rc of this.recentCompleted) recentSum += rc.wait;
+      const recentAvgWait = this.recentCompleted.length > 0 ? recentSum / this.recentCompleted.length : (waitCount > 0 ? waitSum / waitCount : 0);
       return {
-        avgWait: waitCount > 0 ? waitSum / waitCount : 0, maxWait,
-        avgRide: rideCount > 0 ? rideSum / rideCount : 0,
-        served: this.completed.length, waiting: this.waiting.length,
+        avgWait: waitCount > 0 ? waitSum / waitCount : 0,
+        recentAvgWait,
+        maxWait,
+        avgRide: this.completedCount > 0 ? this.completedRideSum / this.completedCount : 0,
+        served: this.completedCount,
+        waiting: this.waiting.length,
+        transfers: this.transferCount,
         totalEnergyWh: this.totalEnergyWh,
-        energyPerPax: this.completed.length > 0 ? this.totalEnergyWh / this.completed.length : 0
+        energyPerPax: this.completedCount > 0 ? this.totalEnergyWh / this.completedCount : 0,
+        emergencyDoneTime: this.emergencyDoneTime,
+        emergencyEvacuatedCount: this.emergencyEvacuatedCount
       };
     }
   }
 
-  function runHeadlessBenchmark(baseConfig, algo, aiPolicy, durationSec = 180, seed = 202611) {
+  function applyZoneSchemeToConfigs(carConfigs, scheme, totalFloors, groundIdx) {
+    if (!scheme || scheme === 'keep') return;
+    const stdCars = carConfigs.filter(c => !c.isEmergency);
+    const half = Math.ceil(stdCars.length / 2);
+    let stdIdx = 0;
+    carConfigs.forEach(cc => {
+      let preset = 'all';
+      if (scheme === 'low_high') preset = cc.isEmergency ? 'all' : (stdIdx++ < half ? 'low' : 'high');
+      else if (scheme === 'odd_even') preset = cc.isEmergency ? 'all' : (stdIdx++ % 2 === 0 ? 'odd' : 'even');
+      cc.preset = preset;
+      cc.allowedFloors = makeAllowedSetForPreset(preset, totalFloors, groundIdx);
+    });
+  }
+
+  function runHeadlessBenchmark(baseConfig, algo, aiPolicy, durationSec = 180, seed = 202611, zoneScheme = 'keep') {
     const clonedFloorMeta = baseConfig.floorMeta.map(f => ({ ...f }));
     const clonedCars = baseConfig.carConfigs.map(c => ({ ...c, allowedFloors: new Set(c.allowedFloors) }));
+    const totalFloors = baseConfig.aboveFloors + baseConfig.basementFloors;
+    if (zoneScheme && zoneScheme !== 'keep') {
+      applyZoneSchemeToConfigs(clonedCars, zoneScheme, totalFloors, baseConfig.basementFloors);
+    }
     const sim = new ElevatorSimulation({
       ...baseConfig, emergencyActive: false, algorithm: algo,
       floorMeta: clonedFloorMeta, carConfigs: clonedCars,
@@ -1540,6 +1747,8 @@
       this.isWebGL = !!this.gl;
       this.cam = { yaw: 0.44, pitch: 0.20, dist: 84, targetX: 0, targetY: 22, targetZ: 0, autoRotate: false };
       this.camTarget = { ...this.cam };
+      this.followCarIdx = null;
+      this.onFollowClear = null;
       this.palette = this.readThemePalette();
       if (this.isWebGL) this.initGL();
       this.bindCameraControls();
@@ -1627,6 +1836,7 @@
         if (mode === 'orbit') {
           this.camTarget.yaw -= dx * 0.007; this.camTarget.pitch = clamp(this.camTarget.pitch + dy * 0.006, -0.55, 1.25);
         } else {
+          if (this.followCarIdx !== null) { this.followCarIdx = null; this.onFollowClear?.(); }
           const s = this.camTarget.dist * 0.0016;
           this.camTarget.targetY = clamp(this.camTarget.targetY + dy * s, -40, 180);
           this.camTarget.targetX = clamp(this.camTarget.targetX - dx * s * Math.cos(this.camTarget.yaw), -35, 35);
@@ -1637,7 +1847,19 @@
       el.addEventListener('wheel', e => { e.preventDefault(); this.camTarget.dist = clamp(this.camTarget.dist * (1 + Math.sign(e.deltaY) * 0.1), 16, 260); }, { passive: false });
     }
 
+    setFollowCar(idx, sim) {
+      if (idx === null || idx === undefined || idx < 0 || !sim.elevators[idx]) {
+        this.followCarIdx = null;
+        return;
+      }
+      this.followCarIdx = idx;
+      this.camTarget.dist = clamp(Math.min(this.camTarget.dist, 24), 16, 30);
+      this.camTarget.pitch = 0.14;
+      this.camTarget.yaw = 0.34;
+    }
+
     fitPreset(preset, sim) {
+      if (this.followCarIdx !== null) { this.followCarIdx = null; this.onFollowClear?.(); }
       const aboveH = sim.config.aboveFloors * sim.config.floorHeight;
       const baseH = sim.config.basementFloors * sim.config.floorHeight;
       const totalH = aboveH + baseH, midY = (aboveH - baseH) * 0.5, bankW = sim.elevators.length * 3.2;
@@ -1668,6 +1890,23 @@
 
     render(sim, realDt) {
       const { w, h, dpr } = this.resize(), pal = this.palette;
+      const fh = sim.config.floorHeight, aboveN = sim.config.aboveFloors, baseN = sim.config.basementFloors;
+      const aboveH = aboveN * fh, baseH = baseN * fh, nCars = sim.elevators.length;
+      const shaftPitch = 3.2, bankW = nCars * shaftPitch, bldgW = Math.max(18, bankW + 9.0), bldgD = 11.5, shaftZ = 1.4;
+      const carX = i => (i - (nCars - 1) / 2) * shaftPitch;
+
+      if (this.followCarIdx !== null) {
+        const fCar = sim.elevators[this.followCarIdx];
+        if (fCar) {
+          this.camTarget.targetX = carX(this.followCarIdx);
+          this.camTarget.targetY = sim.levelToY(fCar.levelPos) + Math.min(1.5, fh * 0.42);
+          this.camTarget.targetZ = shaftZ;
+        } else {
+          this.followCarIdx = null;
+          this.onFollowClear?.();
+        }
+      }
+
       if (this.cam.autoRotate) this.camTarget.yaw += realDt * 0.25;
       const k = 1 - Math.exp(-realDt * 8.5);
       for (const prop of ['yaw','pitch','dist','targetX','targetY','targetZ']) this.cam[prop] = lerp(this.cam[prop], this.camTarget[prop], k);
@@ -1679,10 +1918,6 @@
       ];
       const vp = Mat4.multiply(Mat4.perspective((44 * Math.PI)/180, w/h, 0.5, 600), Mat4.lookAt(eye, [this.cam.targetX, this.cam.targetY, this.cam.targetZ], [0,1,0]));
 
-      const fh = sim.config.floorHeight, aboveN = sim.config.aboveFloors, baseN = sim.config.basementFloors;
-      const aboveH = aboveN * fh, baseH = baseN * fh, nCars = sim.elevators.length;
-      const shaftPitch = 3.2, bankW = nCars * shaftPitch, bldgW = Math.max(18, bankW + 9.0), bldgD = 11.5, shaftZ = 1.4;
-      const carX = i => (i - (nCars - 1) / 2) * shaftPitch;
       const pulse = 0.5 + 0.5 * Math.sin(performance.now() * 0.012);
 
       if (this.isWebGL) {
@@ -1909,11 +2144,12 @@
       for (let i = 0; i < geo.nCars; i++) {
         const car = sim.elevators[i], pt = Mat4.project(vp, geo.carX(i), topY, geo.shaftZ, w, h);
         if (pt && pt.x > 15 && pt.x < w - 15 && pt.y > 36 && pt.y < h - 24) {
-          const lbl = `${car.name} ${sim.formatFloor(Math.round(car.levelPos))}${car.dir > 0 ? '▲' : car.dir < 0 ? '▼' : '·'}`;
+          const isFollowed = this.followCarIdx === i;
+          const lbl = `${isFollowed ? '◎ ' : ''}${car.name} ${sim.formatFloor(Math.round(car.levelPos))}${car.dir > 0 ? '▲' : car.dir < 0 ? '▼' : '·'}`;
           const tw = ctx.measureText(lbl).width + 10;
           ctx.fillStyle = car.isEmergency ? 'rgba(153,27,27,0.92)' : (pal.isLight ? 'rgba(255,255,255,0.88)' : 'rgba(15,23,42,0.85)');
-          ctx.strokeStyle = car.isEmergency ? '#ef4444' : (car.dir > 0 ? '#10b981' : car.dir < 0 ? '#0ea5e9' : pal.hudBorder);
-          ctx.lineWidth = car.isEmergency ? 1.5 : 1.2;
+          ctx.strokeStyle = isFollowed ? '#f59e0b' : (car.isEmergency ? '#ef4444' : (car.dir > 0 ? '#10b981' : car.dir < 0 ? '#0ea5e9' : pal.hudBorder));
+          ctx.lineWidth = isFollowed ? 2.2 : (car.isEmergency ? 1.5 : 1.2);
           ctx.beginPath(); ctx.roundRect(pt.x - tw*0.5, pt.y - 10, tw, 20, 5); ctx.fill(); ctx.stroke();
           ctx.fillStyle = car.isEmergency ? '#ffffff' : pal.hudText;
           ctx.fillText(lbl, pt.x, pt.y);
@@ -1925,6 +2161,28 @@
   /* =========================================================
      4. APPLICATION STATE, CAR/FLOOR EDITORS, EXAONE AI & EVENTS
      ========================================================= */
+  const STORAGE_KEY = 'elevator_3d_sim_v2';
+  const SCENARIOS = {
+    office30: {
+      nameKey: 'scenOffice', aboveFloors: 30, basementFloors: 6, floorHeight: 3.8,
+      elevatorCount: 6, emergencyElevatorCount: 2, emergencyNormalMode: 'assist',
+      buildingTemplate: 'office', maxSpeed: 5.1, capacity: 16,
+      trafficPattern: 'morning', arrivalRatePerMin: 60, algorithm: 'DCS', zoneScheme: 'low_high'
+    },
+    mixed24: {
+      nameKey: 'scenMixed', aboveFloors: 24, basementFloors: 5, floorHeight: 3.6,
+      elevatorCount: 5, emergencyElevatorCount: 1, emergencyNormalMode: 'assist',
+      buildingTemplate: 'mixed', maxSpeed: 4.5, capacity: 14,
+      trafficPattern: 'lunch', arrivalRatePerMin: 48, algorithm: 'LOOK', zoneScheme: 'odd_even'
+    },
+    hospital14: {
+      nameKey: 'scenHosp', aboveFloors: 14, basementFloors: 3, floorHeight: 4.0,
+      elevatorCount: 4, emergencyElevatorCount: 2, emergencyNormalMode: 'standby',
+      buildingTemplate: 'hospital', maxSpeed: 3.3, capacity: 16,
+      trafficPattern: 'balanced', arrivalRatePerMin: 42, algorithm: 'NEAREST', zoneScheme: 'all'
+    }
+  };
+
   let sim = new ElevatorSimulation({
     aboveFloors: 15, basementFloors: 3, floorHeight: 3.6,
     elevatorCount: 4, emergencyElevatorCount: 1, emergencyNormalMode: 'assist',
@@ -1934,19 +2192,159 @@
   }, 1024);
 
   const scene = new Scene3D(document.getElementById('gl-canvas'), document.getElementById('hud-canvas'));
+  scene.onFollowClear = () => {
+    const sel = document.getElementById('sel-follow-car');
+    if (sel) { sel.value = ''; sel.setAttribute('data-active', 'false'); }
+  };
   scene.fitPreset('overview', sim);
   if (location.protocol === 'file:') {
     document.getElementById('exaone-url').value = 'https://api.exaone.ai/v1/chat/completions';
   }
 
   let isPlaying = true, simSpeed = 1.0, trendHistory = [], trendMarkers = [];
-  let lastTrendSample = -1, lastUIUpdate = 0, pendingPolicy = null, previousConfigSnapshot = null;
+  let lastTrendSample = -1, lastUIUpdate = 0, pendingPolicy = null, pendingZoneScheme = 'keep', previousConfigSnapshot = null;
   let lastOptResult = null;
+  const compareHistory = {};
   const expandedCarIds = new Set();
+
+  function serializeState() {
+    return {
+      version: 2,
+      lang: currentLang,
+      theme: document.documentElement.classList.contains('light') ? 'light' : 'dark',
+      config: {
+        aboveFloors: sim.config.aboveFloors,
+        basementFloors: sim.config.basementFloors,
+        floorHeight: sim.config.floorHeight,
+        elevatorCount: sim.config.elevatorCount,
+        emergencyElevatorCount: sim.config.emergencyElevatorCount,
+        emergencyNormalMode: sim.config.emergencyNormalMode,
+        buildingTemplate: sim.config.buildingTemplate,
+        maxSpeed: sim.config.maxSpeed,
+        capacity: sim.config.capacity,
+        trafficPattern: sim.config.trafficPattern,
+        arrivalRatePerMin: sim.config.arrivalRatePerMin,
+        algorithm: sim.config.algorithm,
+        aiPolicy: sim.config.aiPolicy,
+        floorMeta: sim.config.floorMeta.map(f => ({ usage: f.usage, occupants: f.occupants })),
+        carConfigs: sim.config.carConfigs.map(c => ({
+          slot: c.slot, isEmergency: c.isEmergency, name: c.name, preset: c.preset,
+          allowedFloors: Array.from(c.allowedFloors)
+        }))
+      }
+    };
+  }
+
+  let _saveTimer = null;
+  function saveStateToStorage() {
+    if (_saveTimer) clearTimeout(_saveTimer);
+    _saveTimer = setTimeout(() => {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(serializeState())); } catch {}
+    }, 150);
+  }
+
+  function syncSlidersFromConfig() {
+    const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = String(v); };
+    setVal('inp-above', sim.config.aboveFloors);
+    setVal('inp-basement', sim.config.basementFloors);
+    setVal('inp-floor-h', sim.config.floorHeight);
+    setVal('inp-elev-count', sim.config.elevatorCount);
+    setVal('inp-em-count', sim.config.emergencyElevatorCount);
+    setVal('sel-em-mode', sim.config.emergencyNormalMode);
+    setVal('inp-speed', sim.config.maxSpeed);
+    setVal('inp-cap', sim.config.capacity);
+    setVal('inp-rate', sim.config.arrivalRatePerMin);
+  }
+
+  function applySerializedState(data, refitCam = true) {
+    if (!data || typeof data !== 'object' || !data.config) return false;
+    const c = data.config;
+    sim.config.aboveFloors = clamp(Number(c.aboveFloors) || 15, 3, 36);
+    sim.config.basementFloors = clamp(Number(c.basementFloors ?? 3), 0, 8);
+    sim.config.floorHeight = clamp(Number(c.floorHeight) || 3.6, 2.8, 5.0);
+    sim.config.elevatorCount = clamp(Number(c.elevatorCount) || 4, 1, 8);
+    sim.config.emergencyElevatorCount = clamp(Number(c.emergencyElevatorCount ?? 1), 0, 2);
+    sim.config.emergencyNormalMode = c.emergencyNormalMode === 'standby' ? 'standby' : 'assist';
+    sim.config.buildingTemplate = ['office', 'mixed', 'residential', 'hospital'].includes(c.buildingTemplate) ? c.buildingTemplate : 'office';
+    sim.config.maxSpeed = clamp(Number(c.maxSpeed) || 3.6, 1.5, 6.0);
+    sim.config.capacity = clamp(Number(c.capacity) || 12, 6, 20);
+    sim.config.trafficPattern = ['morning', 'evening', 'lunch', 'balanced'].includes(c.trafficPattern) ? c.trafficPattern : 'morning';
+    sim.config.arrivalRatePerMin = clamp(Number(c.arrivalRatePerMin) || 36, 6, 90);
+    sim.config.algorithm = ALGO_IDS.includes(c.algorithm) ? c.algorithm : 'LOOK';
+    if (c.aiPolicy) sim.config.aiPolicy = sanitizePolicy(c.aiPolicy);
+    sim.config.emergencyActive = false;
+
+    const expectedFloors = sim.config.aboveFloors + sim.config.basementFloors;
+    if (Array.isArray(c.floorMeta) && c.floorMeta.length === expectedFloors) {
+      sim.config.floorMeta = c.floorMeta.map(f => ({
+        usage: FLOOR_USAGES[f.usage] ? f.usage : 'office',
+        occupants: clamp(Number(f.occupants) || 0, 0, 300)
+      }));
+      sim._prevGroundIdx = sim.config.basementFloors;
+    } else {
+      sim.config.floorMeta = null;
+    }
+    if (Array.isArray(c.carConfigs) && c.carConfigs.length === sim.config.elevatorCount + sim.config.emergencyElevatorCount) {
+      sim.config.carConfigs = c.carConfigs.map(cc => ({
+        slot: Number(cc.slot) || 0,
+        isEmergency: !!cc.isEmergency,
+        name: String(cc.name || 'E1'),
+        preset: String(cc.preset || 'all'),
+        allowedFloors: new Set((Array.isArray(cc.allowedFloors) ? cc.allowedFloors : []).map(Number).filter(l => l >= 0 && l < expectedFloors))
+      }));
+    } else {
+      sim.config.carConfigs = null;
+    }
+
+    if (data.theme === 'light') {
+      document.documentElement.classList.add('light');
+      scene.palette = scene.readThemePalette();
+    } else if (data.theme === 'dark') {
+      document.documentElement.classList.remove('light');
+      scene.palette = scene.readThemePalette();
+    }
+
+    syncSlidersFromConfig();
+    updateTrafficButtons();
+    rebuildBuilding(refitCam, !!sim.config.floorMeta);
+    if (data.lang === 'ko' || data.lang === 'en') applyLanguage(data.lang);
+    return true;
+  }
+
+  function updateUnservedWarning() {
+    const t = T();
+    const banner = document.getElementById('unserved-warning');
+    const txt = document.getElementById('unserved-warning-text');
+    const fixBtn = document.getElementById('btn-autofix-floors');
+    if (!banner || !txt) return;
+    const unserved = sim.getUnservedFloors();
+    if (unserved.length === 0) {
+      banner.classList.add('hidden');
+      return;
+    }
+    banner.classList.remove('hidden');
+    const labels = unserved.slice(0, 8).map(l => sim.formatFloor(l)).join(', ') + (unserved.length > 8 ? ` (+${unserved.length - 8})` : '');
+    txt.textContent = t.unservedWarn(labels);
+    if (fixBtn) fixBtn.textContent = t.btnAutoFix;
+  }
+
+  function populateFollowSelect() {
+    const t = T(), sel = document.getElementById('sel-follow-car');
+    if (!sel) return;
+    const curVal = scene.followCarIdx !== null ? String(scene.followCarIdx) : '';
+    sel.innerHTML = '';
+    sel.add(new Option(t.followOff, ''));
+    sim.elevators.forEach((car, idx) => {
+      sel.add(new Option(t.followCar(car.name), String(idx)));
+    });
+    sel.value = (curVal !== '' && sim.elevators[Number(curVal)]) ? curVal : '';
+    sel.setAttribute('data-active', String(sel.value !== ''));
+  }
 
   function renderCarFloorConfig() {
     const t = T(), container = document.getElementById('car-floor-list');
     if (!container) return;
+    updateUnservedWarning();
     container.innerHTML = '';
     sim.config.carConfigs.forEach((cc, idx) => {
       const card = document.createElement('div');
@@ -1985,6 +2383,7 @@
         }
         sim.rebalanceWaitingCalls();
         renderCarFloorConfig();
+        saveStateToStorage();
       });
 
       card.querySelector(`[data-toggle-car="${cc.name}"]`).addEventListener('click', () => {
@@ -2012,6 +2411,7 @@
             }
             sim.rebalanceWaitingCalls();
             renderCarFloorConfig();
+            saveStateToStorage();
           });
           grid.appendChild(b);
         }
@@ -2048,10 +2448,13 @@
         occ.value = fm.occupants;
         row.querySelector('span').style.background = FLOOR_USAGES[fm.usage].hex;
         updateHeaderBadges();
+        updateUnservedWarning();
+        saveStateToStorage();
       });
       occ.addEventListener('input', e => {
         fm.occupants = clamp(Number(e.target.value) || 0, 0, 300);
         updateHeaderBadges();
+        saveStateToStorage();
       });
       list.appendChild(row);
     }
@@ -2073,6 +2476,8 @@
     setText('t-cam-overview', t.camOverview); setText('t-cam-lobby', t.camLobby);
     setText('t-cam-basement', t.camBasement); setText('t-cam-front', t.camFront);
     setText('btn-autorotate', t.camAuto);
+    setText('t-sec-scen', t.secScen); setText('btn-export-json', t.btnExport); setText('btn-import-json', t.btnImport);
+    setText('t-scen-office', t.scenOffice); setText('t-scen-mixed', t.scenMixed); setText('t-scen-hosp', t.scenHosp);
     setText('t-hint', t.hint);
     setText('t-leg-up', t.legUp); setText('t-leg-down', t.legDown);
     setText('t-leg-doors', t.legDoors); setText('t-leg-em', t.legEm);
@@ -2101,6 +2506,7 @@
     setText('t-bench-title', t.benchTitle); setText('btn-close-bench', t.close);
     setText('t-sec-car-floors', t.secCarFloors);
     setText('btn-preset-all', t.presetAll); setText('btn-preset-split', t.presetSplit); setText('btn-preset-oddeven', t.presetOddEven);
+    setText('btn-autofix-floors', t.btnAutoFix);
     setText('t-sec-floor-meta', t.secFloorMeta); setText('t-tpl-lbl', t.tplLbl);
     const tpls = { office: t.tplOffice, mixed: t.tplMixed, residential: t.tplRes };
     document.querySelectorAll('.tpl-btn').forEach(b => { b.textContent = tpls[b.dataset.tpl] || b.textContent; });
@@ -2109,9 +2515,11 @@
     setText('t-ex-model', t.exModel); setText('t-ex-effort', t.exEffort);
     setText('btn-local-optimize', t.exBtnLocal);
     setText('t-ex-res', t.exRes);
+    setText('t-cmp-title', t.cmpTitle); setText('btn-clear-compare', t.clear);
     if (!lastOptResult) {
       setText('exaone-status-pill', t.exIdle); setText('exaone-source-badge', t.exNotRun); setText('exaone-summary', t.exDefaultSummary);
     } else displayOptimizationResult(lastOptResult);
+    renderCompareStrip();
     syncProviderUI(false);
     setText('t-ab-wait', t.abWait); setText('t-ab-max', t.abMax); setText('t-ab-energy', t.abEnergy);
     setText('btn-apply-policy', t.applyPolicy); setText('btn-revert-policy', t.revertPolicy);
@@ -2126,6 +2534,7 @@
     countSel.value = prevC;
 
     document.querySelectorAll('.lang-btn').forEach(b => b.setAttribute('data-active', String(b.dataset.lang === lang)));
+    populateFollowSelect();
     renderAlgorithmList();
     renderCarFloorConfig();
     renderFloorMetaEditor();
@@ -2153,6 +2562,7 @@
         trendMarkers.push({ t: sim.time, label: id });
         sim.addLog(T().logAlgo(T().algos[id].name));
         renderAlgorithmList(); updateHeaderBadges();
+        saveStateToStorage();
       });
       container.appendChild(div);
     }
@@ -2171,6 +2581,22 @@
     selTo.value = (prevT && Number(prevT) < sim.totalFloors && prevT !== selFrom.value) ? prevT : String(sim.totalFloors - 1);
   }
 
+  function updateEmergencyBadge() {
+    const t = T(), emBadge = document.getElementById('badge-emergency');
+    if (!emBadge) return;
+    emBadge.classList.toggle('hidden', !sim.config.emergencyActive);
+    if (!sim.config.emergencyActive) return;
+    if (sim.emergencyDoneTime !== null) {
+      emBadge.classList.remove('hud-pill-alert');
+      emBadge.classList.add('hud-pill-ok');
+      emBadge.textContent = t.emEvacDone(sim.emergencyDoneTime, sim.emergencyEvacuatedCount);
+    } else {
+      emBadge.classList.add('hud-pill-alert');
+      emBadge.classList.remove('hud-pill-ok');
+      emBadge.textContent = sim.config.emergencyElevatorCount > 0 ? t.emAlert : t.emAlertNoCar;
+    }
+  }
+
   function updateHeaderBadges() {
     const t = T();
     const aboveH = (sim.config.aboveFloors * sim.config.floorHeight).toFixed(1);
@@ -2180,9 +2606,7 @@
     document.getElementById('badge-building').textContent = t.badgeBldg(sim.config.aboveFloors, aboveH, sim.config.basementFloors, baseH);
     document.getElementById('badge-algo').textContent = t.badgeAlgo(sim.config.algorithm);
     document.getElementById('badge-pop').textContent = t.badgePop(totalOcc);
-    const emBadge = document.getElementById('badge-emergency');
-    emBadge.classList.toggle('hidden', !sim.config.emergencyActive);
-    emBadge.textContent = sim.config.emergencyElevatorCount > 0 ? t.emAlert : t.emAlertNoCar;
+    updateEmergencyBadge();
     const emBtn = document.getElementById('btn-emergency');
     emBtn.setAttribute('data-active', String(sim.config.emergencyActive));
     emBtn.textContent = sim.config.emergencyActive ? t.emBtnOn : t.emBtnOff;
@@ -2212,6 +2636,7 @@
     sim.reset(Math.floor(Math.random() * 100000));
     trendHistory = []; trendMarkers = []; lastTrendSample = -1;
     populateFloorSelects();
+    populateFollowSelect();
     renderCarFloorConfig();
     renderFloorMetaEditor();
     updateHeaderBadges();
@@ -2274,6 +2699,7 @@
     document.getElementById('kpi-avg-ride').textContent = `${m.avgRide.toFixed(1)}s`;
     document.getElementById('kpi-served').textContent = `${m.served} / ${m.waiting}`;
     document.getElementById('kpi-energy').textContent = `${m.energyPerPax.toFixed(2)} Wh`;
+    if (sim.config.emergencyActive) updateEmergencyBadge();
 
     document.getElementById('fleet-cards').innerHTML = sim.elevators.map(car => {
       const arrow = car.dir > 0 ? '▲' : car.dir < 0 ? '▼' : '·';
@@ -2365,11 +2791,12 @@
     document.querySelectorAll('.provider-btn').forEach(b => b.setAttribute('data-active', String(b.dataset.provider === aiProvider)));
     const urlEl = document.getElementById('exaone-url');
     const modEl = document.getElementById('exaone-model');
+    const listEl = document.getElementById('ai-model-list');
     const effEl = document.getElementById('exaone-effort');
     const keyEl = document.getElementById('exaone-key');
     if (populateControls && urlEl && modEl && effEl && keyEl) {
       urlEl.value = saved.url;
-      modEl.innerHTML = cfg.models.map(m => `<option value="${m}">${m}</option>`).join('');
+      if (listEl) listEl.innerHTML = cfg.models.map(m => `<option value="${m}"></option>`).join('');
       modEl.value = saved.model;
       effEl.innerHTML = cfg.efforts.map(e => `<option value="${e.val}">${e.label}</option>`).join('');
       effEl.value = saved.effort;
@@ -2404,13 +2831,15 @@
         carFloorZones: sim.config.carConfigs.map(c => ({
           name: c.name, emergency: c.isEmergency, preset: c.preset, allowedCount: c.allowedFloors.size
         })),
+        unservedFloors: sim.getUnservedFloors().map(l => sim.formatFloor(l)),
         maxSpeedMs: sim.config.maxSpeed, capacityPerCar: sim.config.capacity
       },
       traffic: { pattern: sim.config.trafficPattern, arrivalRatePerMin: sim.config.arrivalRatePerMin, currentAlgorithm: sim.config.algorithm },
       liveMetrics: {
-        avgWaitSec: Number(m.avgWait.toFixed(2)), maxWaitSec: Number(m.maxWait.toFixed(2)),
-        avgRideSec: Number(m.avgRide.toFixed(2)), servedPassengers: m.served,
-        waitingPassengers: m.waiting, energyPerPassengerWh: Number(m.energyPerPax.toFixed(2))
+        avgWaitSec: Number(m.avgWait.toFixed(2)), recentAvgWaitSec: Number(m.recentAvgWait.toFixed(2)),
+        maxWaitSec: Number(m.maxWait.toFixed(2)), avgRideSec: Number(m.avgRide.toFixed(2)),
+        servedPassengers: m.served, waitingPassengers: m.waiting, transfers: m.transfers,
+        energyPerPassengerWh: Number(m.energyPerPax.toFixed(2))
       },
       hotFloors: topFloors.slice(0, 8), currentWaitingByFloor: waitCounts
     };
@@ -2418,12 +2847,12 @@
 
   function buildExaonePromptPayload() {
     const telemetry = buildTelemetrySnapshot();
-    const model = document.getElementById('exaone-model').value || AI_PROVIDERS[aiProvider].models[0];
+    const model = (document.getElementById('exaone-model').value || '').trim() || AI_PROVIDERS[aiProvider].models[0];
     const effort = document.getElementById('exaone-effort').value || AI_PROVIDERS[aiProvider].efforts[0].val;
     const langInstruction = currentLang === 'ko' ? 'Korean (한국어)' : 'English';
     const sysPrompt =
       `You are an elevator group-control optimization AI. Analyze building specs (including emergency elevators, per-car floor restrictions, per-floor usage & occupant density) and live telemetry. Return ONLY strict JSON with analysisSummary in ${langInstruction}:\n` +
-      '{"analysisSummary":"2-3 sentence diagnosis","policy":{"wDistance":0.5..2.5,"wDirectionPenalty":1.0..4.0,"wLoadFactor":0.8..3.5,"wStopPenalty":1.0..4.0,"wWaitUrgency":0.2..1.5,"wDestCluster":0.5..4.0,"expressSplitRatio":0.0 or 0.4..0.75,"doorDwellScale":0.75..1.0,"idleParkingRatios":[-0.5..0.9 x3],"rebalanceIdle":true}}';
+      '{"analysisSummary":"2-3 sentence diagnosis","recommendedZoneScheme":"keep"|"all"|"low_high"|"odd_even","policy":{"wDistance":0.5..2.5,"wDirectionPenalty":1.0..4.0,"wLoadFactor":0.8..3.5,"wStopPenalty":1.0..4.0,"wWaitUrgency":0.2..1.5,"wDestCluster":0.5..4.0,"expressSplitRatio":0.0 or 0.4..0.75,"doorDwellScale":0.75..1.0,"idleParkingRatios":[-0.5..0.9 x3],"rebalanceIdle":true}}';
     const userPrompt = `Optimize elevator dispatch for this 3D building:\n${JSON.stringify(telemetry, null, 2)}`;
 
     if (aiProvider === 'gemini') {
@@ -2462,6 +2891,10 @@
     try { return JSON.parse(cand.slice(s, e + 1)); } catch { return null; }
   }
 
+  function sanitizeZoneScheme(raw) {
+    return ['keep', 'all', 'low_high', 'odd_even'].includes(raw) ? raw : 'keep';
+  }
+
   function sanitizePolicy(raw) {
     const p = raw || {};
     const ratios = Array.isArray(p.idleParkingRatios) && p.idleParkingRatios.length > 0
@@ -2483,29 +2916,71 @@
     const t = T(), pat = sim.config.trafficPattern;
     const baseRatio = sim.config.basementFloors > 0 ? -0.5 : 0.0;
     const candidates = [
-      { idx: 0, policy: { wDistance: 0.95, wDirectionPenalty: 2.6, wLoadFactor: 2.1, wStopPenalty: 3.1, wWaitUrgency: 0.65, wDestCluster: 3.2, expressSplitRatio: 0.55, doorDwellScale: 0.82, idleParkingRatios: [0.0, baseRatio, 0.12], rebalanceIdle: true } },
-      { idx: 1, policy: { wDistance: 1.05, wDirectionPenalty: 2.4, wLoadFactor: 2.0, wStopPenalty: 2.8, wWaitUrgency: 0.85, wDestCluster: 2.6, expressSplitRatio: 0.60, doorDwellScale: 0.82, idleParkingRatios: [0.78, 0.48, 0.0], rebalanceIdle: true } },
-      { idx: 2, policy: { wDistance: 1.15, wDirectionPenalty: 2.1, wLoadFactor: 1.9, wStopPenalty: 2.7, wWaitUrgency: 0.95, wDestCluster: 3.0, expressSplitRatio: 0.50, doorDwellScale: 0.84, idleParkingRatios: [0.0, 0.42, 0.72], rebalanceIdle: true } },
-      { idx: 3, policy: { wDistance: 1.35, wDirectionPenalty: 3.0, wLoadFactor: 1.6, wStopPenalty: 3.5, wWaitUrgency: 0.55, wDestCluster: 3.6, expressSplitRatio: 0.0, doorDwellScale: 0.85, idleParkingRatios: [0.0, 0.3, baseRatio], rebalanceIdle: false } }
+      { idx: 0, zoneScheme: 'keep', policy: { wDistance: 0.95, wDirectionPenalty: 2.6, wLoadFactor: 2.1, wStopPenalty: 3.1, wWaitUrgency: 0.65, wDestCluster: 3.2, expressSplitRatio: 0.55, doorDwellScale: 0.82, idleParkingRatios: [0.0, baseRatio, 0.12], rebalanceIdle: true } },
+      { idx: 1, zoneScheme: sim.config.elevatorCount >= 4 && sim.config.aboveFloors >= 16 ? 'low_high' : 'keep', policy: { wDistance: 1.05, wDirectionPenalty: 2.4, wLoadFactor: 2.0, wStopPenalty: 2.8, wWaitUrgency: 0.85, wDestCluster: 2.6, expressSplitRatio: 0.60, doorDwellScale: 0.82, idleParkingRatios: [0.78, 0.48, 0.0], rebalanceIdle: true } },
+      { idx: 2, zoneScheme: 'keep', policy: { wDistance: 1.15, wDirectionPenalty: 2.1, wLoadFactor: 1.9, wStopPenalty: 2.7, wWaitUrgency: 0.95, wDestCluster: 3.0, expressSplitRatio: 0.50, doorDwellScale: 0.84, idleParkingRatios: [0.0, 0.42, 0.72], rebalanceIdle: true } },
+      { idx: 3, zoneScheme: 'all', policy: { wDistance: 1.35, wDirectionPenalty: 3.0, wLoadFactor: 1.6, wStopPenalty: 3.5, wWaitUrgency: 0.55, wDestCluster: 3.6, expressSplitRatio: 0.0, doorDwellScale: 0.85, idleParkingRatios: [0.0, 0.3, baseRatio], rebalanceIdle: false } }
     ];
     const seed = 772026;
     const baselineAlgo = sim.config.algorithm === 'EXAONE_AI' ? 'LOOK' : sim.config.algorithm;
-    const baseMetrics = runHeadlessBenchmark(sim.config, baselineAlgo, null, 180, seed);
+    const baseMetrics = runHeadlessBenchmark(sim.config, baselineAlgo, null, 180, seed, 'keep');
     let best = null, bestObj = Infinity;
     for (const c of candidates) {
-      const res = runHeadlessBenchmark(sim.config, 'EXAONE_AI', c.policy, 180, seed);
+      const res = runHeadlessBenchmark(sim.config, 'EXAONE_AI', c.policy, 180, seed, c.zoneScheme);
       const obj = res.avgWait + res.maxWait * 0.18 + res.energyPerPax * 0.8;
       if (obj < bestObj) { bestObj = obj; best = { ...c, metrics: res }; }
     }
     const patLabel = { morning: t.trM1, evening: t.trE1, lunch: t.trL1, balanced: t.trB1 }[pat] || pat;
     return {
       baselineAlgo, baseMetrics, bestPolicy: best.policy, bestMetrics: best.metrics,
+      zoneScheme: best.zoneScheme,
       summary: t.localSummary(sim.config.aboveFloors, sim.config.basementFloors, sim.config.elevatorCount, sim.config.emergencyElevatorCount, sim.getTotalOccupants(), patLabel, t.stratNames[best.idx], baselineAlgo)
     };
   }
 
+  function renderCompareStrip() {
+    const wrap = document.getElementById('ai-compare-wrap');
+    const body = document.getElementById('ai-compare-body');
+    if (!wrap || !body) return;
+    const keys = ['exaone', 'gemini', 'local'].filter(k => compareHistory[k]);
+    if (keys.length === 0) { wrap.classList.add('hidden'); return; }
+    wrap.classList.remove('hidden');
+    const t = T();
+    const bestWait = Math.min(...keys.map(k => compareHistory[k].afterMetrics.avgWait));
+    const labels = { exaone: 'EXAONE', gemini: 'Gemini', local: 'Local' };
+    body.innerHTML = `
+      <table class="cmp-table mono">
+        <thead>
+          <tr class="muted" style="font-family:inherit;">
+            <th>${t.cmpColProv}</th><th>${t.cmpColWait}</th><th>${t.cmpColMax}</th><th>${t.cmpColEnergy}</th><th>${t.cmpColDelta}</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${keys.map(k => {
+            const r = compareHistory[k];
+            const pct = r.baseMetrics.avgWait > 0.01 ? ((r.afterMetrics.avgWait - r.baseMetrics.avgWait) / r.baseMetrics.avgWait) * 100 : 0;
+            const isBest = Math.abs(r.afterMetrics.avgWait - bestWait) < 0.05;
+            return `<tr>
+              <td style="${isBest ? 'font-weight:700;color:var(--link);' : ''}">${labels[k]}${isBest ? ' ★' : ''}</td>
+              <td>${r.afterMetrics.avgWait.toFixed(1)}s</td>
+              <td>${r.afterMetrics.maxWait.toFixed(0)}s</td>
+              <td>${r.afterMetrics.energyPerPax.toFixed(1)}</td>
+              <td style="color:${pct <= 0 ? '#10b981' : '#f59e0b'};font-weight:650;">${pct <= 0 ? '' : '+'}${pct.toFixed(1)}%</td>
+            </tr>`;
+          }).join('')}
+        </tbody>
+      </table>
+    `;
+  }
+
   function displayOptimizationResult(res) {
-    lastOptResult = res; pendingPolicy = res.policy;
+    lastOptResult = res;
+    pendingPolicy = res.policy;
+    pendingZoneScheme = sanitizeZoneScheme(res.zoneScheme);
+    if (res.providerKey) {
+      compareHistory[res.providerKey] = res;
+      renderCompareStrip();
+    }
     const t = T();
     document.getElementById('exaone-source-badge').textContent = res.sourceLabel;
     document.getElementById('exaone-summary').textContent = res.summary;
@@ -2528,9 +3003,11 @@
     const splitLabel = (sim.config.elevatorCount >= 4 && res.policy.expressSplitRatio > 0.1)
       ? sim.formatFloor(sim.groundIdx + Math.round(sim.config.aboveFloors * res.policy.expressSplitRatio))
       : t.paramSplitOff;
+    const zoneLabel = t.zoneSchemes[pendingZoneScheme] || pendingZoneScheme;
 
     document.getElementById('exaone-params-view').innerHTML = `
       <div class="row-between"><span class="muted">${t.paramBaseline}</span><span>${res.baselineAlgo} → AI_ADAPTIVE</span></div>
+      <div class="row-between"><span class="muted">${t.paramZoneScheme}</span><span>${zoneLabel}</span></div>
       <div class="row-between"><span class="muted">${t.paramPark}</span><span>${parkLabels} (${res.policy.rebalanceIdle ? 'ON' : 'OFF'})</span></div>
       <div class="row-between"><span class="muted">${t.paramSplit}</span><span>${splitLabel}</span></div>
       <div class="row-between"><span class="muted">${t.paramCluster}</span><span>${res.policy.wDestCluster.toFixed(1)} / ${res.policy.wStopPenalty.toFixed(1)}</span></div>
@@ -2550,7 +3027,7 @@
     if (!apiKey && !isProxy) {
       statusPill.textContent = t.statusNoKey;
       const local = runLocalPolicySearch();
-      displayOptimizationResult({ sourceLabel: t.srcNoKey, summary: local.summary, baselineAlgo: local.baselineAlgo, baseMetrics: local.baseMetrics, policy: local.bestPolicy, afterMetrics: local.bestMetrics });
+      displayOptimizationResult({ providerKey: 'local', sourceLabel: t.srcNoKey, summary: local.summary, baselineAlgo: local.baselineAlgo, baseMetrics: local.baseMetrics, policy: local.bestPolicy, zoneScheme: local.zoneScheme, afterMetrics: local.bestMetrics });
       return;
     }
 
@@ -2581,25 +3058,28 @@
       if (!parsed || !parsed.policy) throw new Error(`Could not parse policy JSON from ${aiProvider.toUpperCase()} response.`);
 
       const policy = sanitizePolicy(parsed.policy), seed = 772026;
+      const zoneScheme = sanitizeZoneScheme(parsed.recommendedZoneScheme);
       const baselineAlgo = sim.config.algorithm === 'EXAONE_AI' ? 'LOOK' : sim.config.algorithm;
-      const baseMetrics = runHeadlessBenchmark(sim.config, baselineAlgo, null, 180, seed);
-      const afterMetrics = runHeadlessBenchmark(sim.config, 'EXAONE_AI', policy, 180, seed);
+      const baseMetrics = runHeadlessBenchmark(sim.config, baselineAlgo, null, 180, seed, 'keep');
+      const afterMetrics = runHeadlessBenchmark(sim.config, 'EXAONE_AI', policy, 180, seed, zoneScheme);
 
       const providerTitle = aiProvider === 'gemini' ? 'Gemini API' : 'EXAONE API';
       statusPill.textContent = t.statusOk(aiProvider);
       displayOptimizationResult({
+        providerKey: aiProvider,
         sourceLabel: `${providerTitle} (${modelName})`,
         summary: parsed.analysisSummary || `${providerTitle} optimized the fleet dispatch policy.`,
-        baselineAlgo, baseMetrics, policy, afterMetrics
+        baselineAlgo, baseMetrics, policy, zoneScheme, afterMetrics
       });
       sim.addLog(t.logAiDone(aiProvider, modelName));
     } catch (err) {
       statusPill.textContent = t.statusFallback;
       const local = runLocalPolicySearch();
       displayOptimizationResult({
+        providerKey: 'local',
         sourceLabel: t.srcFallback, summary: `(${err.message}) — ${local.summary}`,
         baselineAlgo: local.baselineAlgo, baseMetrics: local.baseMetrics,
-        policy: local.bestPolicy, afterMetrics: local.bestMetrics
+        policy: local.bestPolicy, zoneScheme: local.zoneScheme, afterMetrics: local.bestMetrics
       });
     } finally {
       btn.disabled = false;
@@ -2625,12 +3105,13 @@
     });
   });
   document.getElementById('btn-reset').addEventListener('click', () => rebuildBuilding(false, true));
-  document.querySelectorAll('.lang-btn').forEach(btn => btn.addEventListener('click', () => applyLanguage(btn.dataset.lang)));
+  document.querySelectorAll('.lang-btn').forEach(btn => btn.addEventListener('click', () => { applyLanguage(btn.dataset.lang); saveStateToStorage(); }));
   document.getElementById('btn-theme')?.addEventListener('click', () => {
     document.documentElement.classList.toggle('light');
     scene.palette = scene.readThemePalette();
     if (document.getElementById('btn-theme')) document.getElementById('btn-theme').textContent = document.documentElement.classList.contains('light') ? T().themeDark : T().themeLight;
     drawTrendChart();
+    saveStateToStorage();
   });
 
   document.querySelectorAll('.cam-btn[data-cam]').forEach(btn => {
@@ -2644,6 +3125,17 @@
     scene.cam.autoRotate = !scene.cam.autoRotate;
     e.currentTarget.setAttribute('data-active', String(scene.cam.autoRotate));
   });
+  document.getElementById('sel-follow-car')?.addEventListener('change', e => {
+    const val = e.target.value;
+    if (val === '') {
+      scene.setFollowCar(null, sim);
+      e.target.setAttribute('data-active', 'false');
+    } else {
+      document.querySelectorAll('.cam-btn[data-cam]').forEach(b => b.setAttribute('data-active', 'false'));
+      scene.setFollowCar(Number(val), sim);
+      e.target.setAttribute('data-active', 'true');
+    }
+  });
 
   document.querySelectorAll('.tab-btn').forEach(btn => {
     btn.addEventListener('click', () => {
@@ -2655,47 +3147,116 @@
     });
   });
 
-  document.getElementById('inp-above').addEventListener('input', e => { sim.config.aboveFloors = Number(e.target.value); rebuildBuilding(true, true); });
-  document.getElementById('inp-basement').addEventListener('input', e => { sim.config.basementFloors = Number(e.target.value); rebuildBuilding(true, true); });
-  document.getElementById('inp-floor-h').addEventListener('input', e => { sim.config.floorHeight = Number(e.target.value); updateHeaderBadges(); scene.fitPreset('overview', sim); });
-  document.getElementById('inp-elev-count').addEventListener('input', e => { sim.config.elevatorCount = Number(e.target.value); rebuildBuilding(true, true); });
-  document.getElementById('inp-em-count').addEventListener('input', e => { sim.config.emergencyElevatorCount = Number(e.target.value); rebuildBuilding(true, true); });
+  // Scenario Presets & Export/Import JSON
+  document.querySelectorAll('.scenario-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const sc = SCENARIOS[btn.dataset.scenario];
+      if (!sc) return;
+      sim.config.aboveFloors = sc.aboveFloors;
+      sim.config.basementFloors = sc.basementFloors;
+      sim.config.floorHeight = sc.floorHeight;
+      sim.config.elevatorCount = sc.elevatorCount;
+      sim.config.emergencyElevatorCount = sc.emergencyElevatorCount;
+      sim.config.emergencyNormalMode = sc.emergencyNormalMode;
+      sim.config.buildingTemplate = sc.buildingTemplate;
+      sim.config.maxSpeed = sc.maxSpeed;
+      sim.config.capacity = sc.capacity;
+      sim.config.trafficPattern = sc.trafficPattern;
+      sim.config.arrivalRatePerMin = sc.arrivalRatePerMin;
+      sim.config.algorithm = sc.algorithm;
+      sim.config.emergencyActive = false;
+      sim.config.carConfigs = null;
+      sim.syncMetadata(false);
+      applyZoneSchemeToConfigs(sim.config.carConfigs, sc.zoneScheme, sim.totalFloors, sim.groundIdx);
+      syncSlidersFromConfig();
+      updateTrafficButtons();
+      rebuildBuilding(true, true);
+      renderAlgorithmList();
+      sim.addLog(T().logScenario(T()[sc.nameKey] || btn.dataset.scenario));
+      saveStateToStorage();
+    });
+  });
+
+  document.getElementById('btn-export-json')?.addEventListener('click', () => {
+    const blob = new Blob([JSON.stringify(serializeState(), null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = `elevator-sim-${sim.config.aboveFloors}F-B${sim.config.basementFloors}.json`;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  });
+  document.getElementById('btn-import-json')?.addEventListener('click', () => {
+    document.getElementById('inp-import-json')?.click();
+  });
+  document.getElementById('inp-import-json')?.addEventListener('change', e => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const parsed = JSON.parse(String(reader.result || ''));
+        if (applySerializedState(parsed, true)) {
+          sim.addLog(T().logImported);
+          saveStateToStorage();
+        } else {
+          sim.addLog(T().logImportErr);
+        }
+      } catch {
+        sim.addLog(T().logImportErr);
+      }
+      e.target.value = '';
+    };
+    reader.readAsText(file);
+  });
+
+  document.getElementById('inp-above').addEventListener('input', e => { sim.config.aboveFloors = Number(e.target.value); rebuildBuilding(true, true); saveStateToStorage(); });
+  document.getElementById('inp-basement').addEventListener('input', e => { sim.config.basementFloors = Number(e.target.value); rebuildBuilding(true, true); saveStateToStorage(); });
+  document.getElementById('inp-floor-h').addEventListener('input', e => { sim.config.floorHeight = Number(e.target.value); updateHeaderBadges(); scene.fitPreset('overview', sim); saveStateToStorage(); });
+  document.getElementById('inp-elev-count').addEventListener('input', e => { sim.config.elevatorCount = Number(e.target.value); rebuildBuilding(true, true); saveStateToStorage(); });
+  document.getElementById('inp-em-count').addEventListener('input', e => { sim.config.emergencyElevatorCount = Number(e.target.value); rebuildBuilding(true, true); saveStateToStorage(); });
   document.getElementById('sel-em-mode').addEventListener('change', e => {
     sim.config.emergencyNormalMode = e.target.value;
     sim.rebalanceWaitingCalls();
+    updateUnservedWarning();
     refreshTelemetryUI();
+    saveStateToStorage();
   });
-  document.getElementById('inp-speed').addEventListener('input', e => { sim.config.maxSpeed = Number(e.target.value); updateHeaderBadges(); });
-  document.getElementById('inp-cap').addEventListener('input', e => { sim.config.capacity = Number(e.target.value); updateHeaderBadges(); });
-  document.getElementById('inp-rate').addEventListener('input', e => { sim.config.arrivalRatePerMin = Number(e.target.value); updateHeaderBadges(); });
+  document.getElementById('inp-speed').addEventListener('input', e => { sim.config.maxSpeed = Number(e.target.value); updateHeaderBadges(); saveStateToStorage(); });
+  document.getElementById('inp-cap').addEventListener('input', e => { sim.config.capacity = Number(e.target.value); updateHeaderBadges(); saveStateToStorage(); });
+  document.getElementById('inp-rate').addEventListener('input', e => { sim.config.arrivalRatePerMin = Number(e.target.value); updateHeaderBadges(); saveStateToStorage(); });
 
-  // Quick Fleet Floor Presets
-  document.getElementById('btn-preset-all').addEventListener('click', () => {
+  // Quick Fleet Floor Presets & Auto-Fix Isolated Floors
+  function applyLiveZoneScheme(scheme) {
+    applyZoneSchemeToConfigs(sim.config.carConfigs, scheme, sim.totalFloors, sim.groundIdx);
     sim.config.carConfigs.forEach((cc, i) => {
-      cc.preset = 'all'; cc.allowedFloors = makeAllowedSetForPreset('all', sim.totalFloors, sim.groundIdx);
-      if (sim.elevators[i]) { sim.elevators[i].allowedFloors = cc.allowedFloors; sim.elevators[i].preset = 'all'; }
+      if (sim.elevators[i]) { sim.elevators[i].allowedFloors = cc.allowedFloors; sim.elevators[i].preset = cc.preset; }
     });
-    sim.rebalanceWaitingCalls(); renderCarFloorConfig();
-  });
-  document.getElementById('btn-preset-split').addEventListener('click', () => {
-    const stdCars = sim.config.carConfigs.filter(c => !c.isEmergency);
-    const half = Math.ceil(stdCars.length / 2);
-    let stdIdx = 0;
-    sim.config.carConfigs.forEach((cc, i) => {
-      const p = cc.isEmergency ? 'all' : (stdIdx++ < half ? 'low' : 'high');
-      cc.preset = p; cc.allowedFloors = makeAllowedSetForPreset(p, sim.totalFloors, sim.groundIdx);
-      if (sim.elevators[i]) { sim.elevators[i].allowedFloors = cc.allowedFloors; sim.elevators[i].preset = p; }
+    sim.rebalanceWaitingCalls();
+    renderCarFloorConfig();
+    saveStateToStorage();
+  }
+  document.getElementById('btn-preset-all').addEventListener('click', () => applyLiveZoneScheme('all'));
+  document.getElementById('btn-preset-split').addEventListener('click', () => applyLiveZoneScheme('low_high'));
+  document.getElementById('btn-preset-oddeven').addEventListener('click', () => applyLiveZoneScheme('odd_even'));
+  document.getElementById('btn-autofix-floors')?.addEventListener('click', () => {
+    const unserved = sim.getUnservedFloors();
+    if (unserved.length === 0) return;
+    const targets = sim.config.carConfigs.filter(c => !c.isEmergency);
+    const pool = targets.length > 0 ? targets : sim.config.carConfigs;
+    unserved.forEach((lvl, idx) => {
+      const cc = pool[idx % pool.length];
+      cc.allowedFloors.add(lvl);
+      cc.preset = 'custom';
+      const carIdx = sim.config.carConfigs.indexOf(cc);
+      if (sim.elevators[carIdx]) {
+        sim.elevators[carIdx].allowedFloors = cc.allowedFloors;
+        sim.elevators[carIdx].preset = 'custom';
+      }
     });
-    sim.rebalanceWaitingCalls(); renderCarFloorConfig();
-  });
-  document.getElementById('btn-preset-oddeven').addEventListener('click', () => {
-    let stdIdx = 0;
-    sim.config.carConfigs.forEach((cc, i) => {
-      const p = cc.isEmergency ? 'all' : (stdIdx++ % 2 === 0 ? 'odd' : 'even');
-      cc.preset = p; cc.allowedFloors = makeAllowedSetForPreset(p, sim.totalFloors, sim.groundIdx);
-      if (sim.elevators[i]) { sim.elevators[i].allowedFloors = cc.allowedFloors; sim.elevators[i].preset = p; }
-    });
-    sim.rebalanceWaitingCalls(); renderCarFloorConfig();
+    sim.rebalanceWaitingCalls();
+    renderCarFloorConfig();
+    sim.addLog(T().logAutoFixed(unserved.length));
+    saveStateToStorage();
   });
 
   // Floor Usage Building Templates
@@ -2705,6 +3266,8 @@
       sim.syncMetadata(false);
       renderFloorMetaEditor();
       updateHeaderBadges();
+      updateUnservedWarning();
+      saveStateToStorage();
     });
   });
 
@@ -2713,6 +3276,7 @@
       sim.config.trafficPattern = btn.dataset.traffic;
       updateTrafficButtons();
       sim.addLog(T().logTraffic(btn.firstElementChild.textContent));
+      saveStateToStorage();
     });
   });
 
@@ -2761,7 +3325,7 @@
       if (!AI_PROVIDERS[next] || next === aiProvider) return;
       providerSaved[aiProvider] = {
         url: document.getElementById('exaone-url').value.trim(),
-        model: document.getElementById('exaone-model').value,
+        model: document.getElementById('exaone-model').value.trim() || AI_PROVIDERS[aiProvider].models[0],
         effort: document.getElementById('exaone-effort').value,
         key: document.getElementById('exaone-key').value
       };
@@ -2776,41 +3340,68 @@
     document.getElementById('exaone-payload-preview').textContent = JSON.stringify(buildExaonePromptPayload(), null, 2);
     document.getElementById('exaone-status-pill').textContent = t.statusLocalDone;
     const local = runLocalPolicySearch();
-    displayOptimizationResult({ sourceLabel: t.srcLocal, summary: local.summary, baselineAlgo: local.baselineAlgo, baseMetrics: local.baseMetrics, policy: local.bestPolicy, afterMetrics: local.bestMetrics });
+    displayOptimizationResult({ providerKey: 'local', sourceLabel: t.srcLocal, summary: local.summary, baselineAlgo: local.baselineAlgo, baseMetrics: local.baseMetrics, policy: local.bestPolicy, zoneScheme: local.zoneScheme, afterMetrics: local.bestMetrics });
+  });
+  document.getElementById('btn-clear-compare')?.addEventListener('click', () => {
+    delete compareHistory.exaone; delete compareHistory.gemini; delete compareHistory.local;
+    renderCompareStrip();
   });
 
   document.getElementById('btn-apply-policy').addEventListener('click', () => {
     if (!pendingPolicy) return;
-    previousConfigSnapshot = { algorithm: sim.config.algorithm, aiPolicy: { ...sim.config.aiPolicy } };
+    previousConfigSnapshot = {
+      algorithm: sim.config.algorithm,
+      aiPolicy: { ...sim.config.aiPolicy },
+      carConfigs: sim.config.carConfigs.map(c => ({ ...c, allowedFloors: new Set(c.allowedFloors) }))
+    };
     sim.config.aiPolicy = { ...pendingPolicy };
     sim.config.algorithm = 'EXAONE_AI';
+    if (pendingZoneScheme && pendingZoneScheme !== 'keep') applyLiveZoneScheme(pendingZoneScheme);
     trendMarkers.push({ t: sim.time, label: aiProvider === 'gemini' ? 'GEMINI_AI' : 'EXAONE_AI' });
     sim.addLog(T().logAiApplied);
     renderAlgorithmList(); updateHeaderBadges();
     document.getElementById('exaone-status-pill').textContent = T().statusApplied;
+    saveStateToStorage();
   });
   document.getElementById('btn-revert-policy').addEventListener('click', () => {
     if (!previousConfigSnapshot) return;
     sim.config.algorithm = previousConfigSnapshot.algorithm;
     sim.config.aiPolicy = { ...previousConfigSnapshot.aiPolicy };
+    if (Array.isArray(previousConfigSnapshot.carConfigs) && previousConfigSnapshot.carConfigs.length === sim.config.carConfigs.length) {
+      sim.config.carConfigs = previousConfigSnapshot.carConfigs.map(c => ({ ...c, allowedFloors: new Set(c.allowedFloors) }));
+      sim.config.carConfigs.forEach((cc, i) => {
+        if (sim.elevators[i]) { sim.elevators[i].allowedFloors = cc.allowedFloors; sim.elevators[i].preset = cc.preset; }
+      });
+      sim.rebalanceWaitingCalls();
+      renderCarFloorConfig();
+    }
     trendMarkers.push({ t: sim.time, label: sim.config.algorithm });
     sim.addLog(T().logReverted(sim.config.algorithm));
     renderAlgorithmList(); updateHeaderBadges();
+    saveStateToStorage();
   });
   document.getElementById('btn-clear-log').addEventListener('click', () => { sim.logs = []; refreshTelemetryUI(); });
 
   window.addEventListener('themechange', () => { scene.palette = scene.readThemePalette(); drawTrendChart(); });
 
   syncProviderUI(true);
-  updateTrafficButtons();
-  rebuildBuilding(true, false);
-  applyLanguage('en');
+  let restoredFromStorage = false;
+  try {
+    const rawSaved = localStorage.getItem(STORAGE_KEY);
+    if (rawSaved) restoredFromStorage = applySerializedState(JSON.parse(rawSaved), true);
+  } catch {}
+  if (!restoredFromStorage) {
+    updateTrafficButtons();
+    rebuildBuilding(true, false);
+    applyLanguage('en');
+  }
 
-  let prevTs = performance.now();
+  let prevTs = null;
   function frame(ts) {
-    const realDt = Math.min(0.05, (ts - prevTs) / 1000);
+    if (prevTs === null) prevTs = ts;
+    const realDt = clamp((ts - prevTs) / 1000, 0, 0.05);
     prevTs = ts;
-    if (isPlaying) {
+    if (isPlaying && realDt > 0) {
       const scaledDt = realDt * simSpeed;
       const subSteps = Math.max(1, Math.ceil(scaledDt / 0.05));
       for (let i = 0; i < subSteps; i++) sim.step(scaledDt / subSteps);

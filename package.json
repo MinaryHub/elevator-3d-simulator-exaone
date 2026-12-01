@@ -2,9 +2,11 @@
   "name": "elevator-3d-simulator-exaone",
   "version": "1.0.0",
   "private": true,
-  "description": "3D WebGL Elevator Simulator with building height controls, 6 dispatch algorithms, EN/KR i18n, and LG EXAONE API optimization.",
+  "type": "module",
+  "description": "3D WebGL Elevator Simulator with building height controls, emergency cars, per-car floor zones, floor usage & occupancy, 6 dispatch algorithms, EN/KR i18n, and EXAONE & Gemini AI optimization.",
   "scripts": {
     "dev": "npx serve -l 3000 .",
+    "test": "node --test tests/sim.test.mjs",
     "proxy": "node exaone-proxy.mjs",
     "deploy": "npx vercel --prod"
   }

@@ -18,12 +18,12 @@
 
 ## Features
 
-- **3D Architectural WebGL Viewport**: Real-time 3D building with adjustable above-ground floors (`3F–36F`), subterranean basement cutaway (`0–B8`), floor-to-floor height (`2.8m–5.0m`), usage-colored floor slabs, hoist cables, counterweights, sliding doors, and animated passengers.
-- **Emergency / Firefighter Elevators (`EM1–EM2`)**: Add `0–2` crimson fire-rated emergency cars (`Assist All Floors` or `1F Standby` during normal operation). Activate **Emergency Mode** to automatically recall regular passenger cars to `1F` while emergency cars run express rescue operations across all floors.
-- **Per-Elevator Serviceable Floor Restrictions**: Configure each elevator (`E1–E8`, `EM1–EM2`) with zone presets (`All`, `Low Zone`, `High Zone`, `Odd`, `Even`) or toggle individual floors ON/OFF. Includes visual 3D shaft block markers and automatic `1F` transfer routing when a trip spans non-overlapping zones.
-- **Per-Floor Usage & Occupant Density**: Assign each floor a purpose (`Parking`, `Main Lobby`, `Office`, `Retail`, `Cafeteria`, `Residential`, `Executive`, `Mechanical/Refuge`) and occupant count (`0–300 pax`) using quick templates (`Office`, `Mixed-Use`, `Residential`) or individual edits—directly driving 3D floor visuals and weighted passenger demand.
-- **6 Dispatch Algorithms + Benchmark**: Switch live between `SCAN`, `LOOK`, `Nearest Car (ETA)`, `Zone Split`, `Destination Dispatch (DCS)`, and `EXAONE AI Adaptive`, or run a 3-minute seeded benchmark across all 6.
-- **Dual AI Optimization — EXAONE API & Google Gemini API (`/api/exaone`, `/api/gemini`)**: Switch seamlessly between LG AI Research **EXAONE API** (`k-exaone_v2.5`) and Google **Gemini API** (`gemini-3.8-flash`, `gemini-3.5-flash-lite`, `gemini-4-argon`, `gemini-4-carbon`) via Vercel Serverless Function proxies (or direct browser REST call for Gemini). Feeds full building geometry, emergency cars, floor-zone restrictions, usage/occupancy distribution, and live telemetry into the AI model—verified with same-seed A/B simulation.
+- **3D Architectural WebGL Viewport & Follow Camera**: Real-time 3D building with adjustable above-ground floors (`3F–36F`), subterranean basement cutaway (`0–B8`), floor-to-floor height (`2.8m–5.0m`), usage-colored floor slabs, hoist cables, counterweights, sliding doors, animated passengers, and **3D Follow Camera** (`Follow: E1..EM2`) to smoothly track any moving elevator car.
+- **Emergency / Firefighter Elevators (`EM1–EM2`)**: Add `0–2` crimson fire-rated emergency cars (`Assist All Floors` or `1F Standby` during normal operation). Activate **Emergency Mode** to immediately clear `1F` lobby queues, recall regular passenger cars to `1F`, dispatch emergency cars across all floors, and display a live **Evacuation Complete** elapsed timer once all passengers are safely evacuated.
+- **Per-Elevator Serviceable Floor Restrictions & Isolated-Floor Guard**: Configure each elevator (`E1–E8`, `EM1–EM2`) with zone presets (`All`, `Low Zone`, `High Zone`, `Odd`, `Even`) or toggle individual floors ON/OFF. Includes visual 3D shaft block markers, end-to-end cumulative wait/ride tracking for `1F` transfers, and a live **Isolated Floor Warning + 1-Click Auto-Fix**.
+- **Per-Floor Usage, Occupant Density, Scenarios & Save/Export**: Assign each floor a purpose (`Parking`, `Main Lobby`, `Office`, `Retail`, `Cafeteria`, `Residential`, `Executive`, `Mechanical/Refuge`) and occupant count (`0–300 pax`), load real-world presets (`Office 30F/B6`, `Mixed 24F/B5`, `Hospital 14F/B3`), auto-persist settings in `localStorage`, and **Export / Import JSON** configurations.
+- **6 Dispatch Algorithms + Benchmark + O(1) Sliding Telemetry**: Switch live between `SCAN`, `LOOK`, `Nearest Car (ETA)`, `Zone Split`, `Destination Dispatch (DCS)`, and `AI Adaptive`, or run a 3-minute seeded benchmark across all 6—backed by bounded O(1) incremental + 3-minute sliding-window metrics.
+- **Dual AI Optimization — EXAONE API & Google Gemini API (`/api/exaone`, `/api/gemini`)**: Switch seamlessly between LG AI Research **EXAONE API** (`k-exaone_v2.5`) and Google **Gemini API** (`gemini-3.8-flash`, `gemini-3.5-flash-lite`, `gemini-4-argon`, `gemini-4-carbon`)—or type any custom model ID. Supports AI-recommended car zoning (`keep`/`all`/`low_high`/`odd_even`), same-seed A/B verification, and a side-by-side **Provider Comparison Strip (`EXAONE vs Gemini vs Local`)**.
 - **Bilingual UI (EN / 한국어)**: English by default with instant one-click switch to Korean, plus Dark/Light theme toggle.
 
 ## Screenshots
@@ -51,15 +51,16 @@
    ```bash
    npx vercel --prod
    ```
-2. *(Optional)* In Vercel **Project Settings → Environment Variables**, set either or both:
+2. *(Optional)* In Vercel **Project Settings → Environment Variables**, configure:
    - `EXAONE_API_KEY`: Your LG AI Research EXAONE API key (enables zero-config `/api/exaone` calls).
    - `GEMINI_API_KEY`: Your Google AI Studio Gemini API key (enables zero-config `/api/gemini` calls).
    - `EXAONE_API_URL` *(optional)*: Defaults to `https://api.exaone.ai/v1/chat/completions`.
+   - `ALLOWED_ORIGIN` *(optional)*: Comma-separated extra CORS origins if calling `/api/exaone` or `/api/gemini` cross-origin (same-origin & `localhost` are allowed automatically; both endpoints enforce a 64 KB payload cap, 20 req/min/IP rate limit, and 25s upstream timeout).
 
-## Local Development
+## Local Development & Tests
 
 ```bash
-npm run dev
-# Optional local EXAONE CORS proxy:
-npm run proxy
+npm test       # Run automated simulation & proxy security tests (Node.js 22+)
+npm run dev    # Serve locally on port 3000
+npm run proxy  # Optional local EXAONE CORS proxy
 ```

@@ -243,6 +243,36 @@ test('getFloorAvgWaits tracks both boarded and live waiting passengers per floor
   assert.equal(after[f5].avgWait, null, 'unused floor should remain null');
 });
 
+test('Separate hall button system isolates passenger calls from emergency cars until EM button is pressed', () => {
+  const sim = new simMod.ElevatorSimulation({
+    aboveFloors: 10, basementFloors: 1, floorHeight: 3.6,
+    elevatorCount: 2, emergencyElevatorCount: 1,
+    emergencyNormalMode: 'separate', emergencyCallRatio: 0,
+    arrivalRatePerMin: 0, algorithm: 'LOOK'
+  }, 77);
+  sim.headless = true;
+
+  const emCar = sim.elevators.find(c => c.isEmergency);
+  const f1 = sim.groundIdx;
+  const f8 = sim.groundIdx + 7;
+
+  // 1. Spawn 10 regular passenger calls -> EM1 must NOT be assigned or move
+  for (let i = 0; i < 10; i++) {
+    const p = sim.spawnPassenger(f1, f8, false, null, 'passenger');
+    assert.notEqual(p.assignedCar, emCar.id, 'passenger button must not dispatch emergency car in separate mode');
+  }
+  for (let i = 0; i < 600; i++) sim.step(0.1);
+  assert.equal(sim.completedCount, 10, 'passenger cars should serve all 10 passenger calls');
+  assert.equal(emCar.travelMeters, 0, 'EM1 must not move when only passenger buttons are pressed');
+
+  // 2. Press separate Emergency Hall Button -> ONLY EM1 responds and completes trip
+  const emPax = sim.spawnPassenger(f8, f1, false, null, 'emergency_hall');
+  assert.equal(emPax.assignedCar, emCar.id, 'EM separate button must dispatch EM1');
+  for (let i = 0; i < 400; i++) sim.step(0.1);
+  assert.equal(sim.completedCount, 11, 'EM1 must complete the separate-button trip');
+  assert.ok(emCar.travelMeters > 20, 'EM1 should have traveled to serve separate-button call');
+});
+
 function createMockRes() {
   const headers = {};
   const res = {

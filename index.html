@@ -289,6 +289,10 @@
           <div class="call-bar">
             <div class="call-group">
               <span id="t-manual-lbl" class="muted" style="font-weight:600;">Manual Call</span>
+              <select id="call-type" class="select" aria-label="Hall Button Type">
+                <option value="passenger">Passenger Button</option>
+                <option value="emergency_hall">EM Separate Button</option>
+              </select>
               <select id="call-from" class="select"></select>
               <span class="muted">→</span>
               <select id="call-to" class="select"></select>
@@ -409,11 +413,16 @@
                 </div>
               </div>
               <div class="row-between" style="padding-top:2px;">
-                <span id="t-lbl-em-mode" class="muted">Emergency Car Normal Mode</span>
+                <span id="t-lbl-em-mode" class="muted">Emergency Car Call System</span>
                 <select id="sel-em-mode" class="select">
-                  <option value="assist">Assist All Floors</option>
+                  <option value="separate" selected>Separate Hall Button (EM Only)</option>
                   <option value="standby">Standby at 1F Only</option>
+                  <option value="assist">Shared Group Assist</option>
                 </select>
+              </div>
+              <div>
+                <div class="row-between"><span id="t-lbl-em-ratio" class="muted">Auto EM Separate-Button Calls</span><span id="val-em-ratio" class="mono">0% (Manual Only)</span></div>
+                <input id="inp-em-call-ratio" type="range" min="0" max="25" step="5" value="0" />
               </div>
               <div class="grid-2">
                 <div>
@@ -645,6 +654,7 @@
       hint: 'Drag: 3D Orbit · Right-Drag/Shift: Pan · Scroll: Zoom',
       legUp: 'Up', legDown: 'Down', legDoors: 'Boarding', legEm: 'Emergency Car',
       manualLbl: 'Manual Call', dispatch: 'Dispatch', burstUp: 'Morning Rush +15', burstDown: 'Evening Rush +15',
+      callTypePax: 'Passenger Button', callTypeEm: 'EM Separate Button',
       paxUnit: n => `${n} pax`,
       kpiWait: 'Avg Wait', kpiMax: 'Max Wait', kpiRide: 'Avg Ride', kpiServed: 'Served / Waiting', kpiEnergy: 'Energy / Pax',
       trendTitle: 'Live Avg Wait Trend', trendNote: 'Dashed line = algorithm / mode change',
@@ -658,8 +668,9 @@
       lblFh: 'Floor-to-Floor Height',
       secFleet: 'Elevator Fleet & Emergency Cars',
       lblCount: 'Passenger Cars', lblEmCount: 'Emergency Cars',
-      lblEmMode: 'Emergency Car Normal Mode',
-      emModeAssist: 'Assist All Floors', emModeStandby: 'Standby at 1F Only',
+      lblEmMode: 'Emergency Car Call System',
+      emModeSeparate: 'Separate Hall Button (EM Only)', emModeStandby: 'Standby at 1F Only', emModeAssist: 'Shared Group Assist',
+      lblEmRatio: 'Auto EM Separate-Button Calls', valEmRatio: n => n === 0 ? '0% (Manual Only)' : `${n}%`,
       lblSpeed: 'Max Speed', lblCap: 'Capacity',
       secTraffic: 'Passenger Traffic Pattern',
       trM1: 'Morning Rush', trM2: 'Lobby/Parking → Work',
@@ -673,7 +684,7 @@
       badgeBldg: (a, ah, b, bh) => `Above ${a}F (${ah}m) · Base ${b > 0 ? 'B' + b + ' (-' + bh + 'm)' : 'None'}`,
       badgeAlgo: id => `Algo: ${id}`,
       badgePop: n => `Occupants: ${n.toLocaleString()}`,
-      stateUp: 'Rising', stateDown: 'Descending', stateIdle: 'Idle', stateDoors: 'Boarding', stateRecall: '1F Fire Recall', stateRescue: 'RESCUE', stateStandby: 'EM Standby',
+      stateUp: 'Rising', stateDown: 'Descending', stateIdle: 'Idle', stateDoors: 'Boarding', stateRecall: '1F Fire Recall', stateRescue: 'RESCUE', stateStandby: 'EM Standby', stateEmReady: 'EM Separate Idle',
       secCarFloors: 'Per-Elevator Serviceable Floors',
       presetAll: 'All', presetSplit: 'Low/High', presetOddEven: 'Odd/Even',
       unservedWarn: list => `Isolated floors with no active elevator: ${list}`,
@@ -719,7 +730,9 @@
       logStop: (name, fl, ex, bo, cur, cap) => `${name} · ${fl} stop (out ${ex} / in ${bo}, load ${cur}/${cap})`,
       logAlgo: name => `Algorithm switched → ${name}`,
       logTraffic: name => `Traffic pattern → ${name}`,
-      logManual: (f, t, n) => `Manual call: ${f} → ${t} (${n} pax)`,
+      logManual: (f, t, n) => `Manual call (Passenger): ${f} → ${t} (${n} pax)`,
+      logManualEm: (f, t, n) => `Manual call (EM Separate Button): ${f} → ${t} (${n} pax)`,
+      logEmBtnDisabled: 'No active Emergency Car available (check EM count or Standby mode).',
       logTransfer: (f, m, t) => `Transfer routed: ${f} → ${m} (transfer) → ${t}`,
       logNoService: (f, t) => `No elevator serves route ${f} → ${t} (check Cars & Floors)`,
       logEmOn: n => `EMERGENCY MODE ACTIVATED: Passenger cars recalled to 1F, ${n} emergency car(s) on rescue duty.`,
@@ -767,6 +780,7 @@
       hint: '드래그: 3D 회전 · 우클릭/Shift+드래그: 이동 · 휠: 확대/축소',
       legUp: '상승', legDown: '하강', legDoors: '승하차', legEm: '비상용 엘베',
       manualLbl: '수동 호출', dispatch: '호출 생성', burstUp: '출근 러시 +15명', burstDown: '퇴근 러시 +15명',
+      callTypePax: '승객용 버튼', callTypeEm: '비상용 별도 버튼',
       paxUnit: n => `${n}명`,
       kpiWait: '평균 대기시간', kpiMax: '최대 대기시간', kpiRide: '평균 탑승시간', kpiServed: '완료 / 대기 승객', kpiEnergy: '에너지 / 인당',
       trendTitle: '실시간 평균 대기시간 추이', trendNote: '점선 = 알고리즘·모드 변경',
@@ -780,8 +794,9 @@
       lblFh: '층고 (Floor-to-Floor 높이)',
       secFleet: '엘리베이터 대수 · 비상용 엘리베이터',
       lblCount: '일반 승객용', lblEmCount: '비상용 엘베',
-      lblEmMode: '비상용 평상시 운행 모드',
-      emModeAssist: '전층 일반·화물 보조 운행', emModeStandby: '1F 비상 대기 전용',
+      lblEmMode: '비상용 호출 계통 (평상시)',
+      emModeSeparate: '독립 홀 버튼 분리 (별도 호출 시만)', emModeStandby: '1F 비상 대기 전용', emModeAssist: '승객용 군관리 통합 보조',
+      lblEmRatio: '비상용 별도 버튼 자동 호출 비율', valEmRatio: n => n === 0 ? '0% (수동 호출 전용)' : `${n}%`,
       lblSpeed: '최고 속도', lblCap: '대당 정원',
       secTraffic: '승객 교통 패턴 (용도·인원 반영)',
       trM1: '출근 러시', trM2: '로비·주차 → 오피스',
@@ -795,7 +810,7 @@
       badgeBldg: (a, ah, b, bh) => `지상 ${a}F (${ah}m) · 지하 ${b > 0 ? 'B' + b + ' (-' + bh + 'm)' : '없음'}`,
       badgeAlgo: id => `알고리즘: ${id}`,
       badgePop: n => `상주인원: ${n.toLocaleString()}명`,
-      stateUp: '상승중', stateDown: '하강중', stateIdle: '대기', stateDoors: '승하차', stateRecall: '1F 화재복귀', stateRescue: '비상구조', stateStandby: '비상대기',
+      stateUp: '상승중', stateDown: '하강중', stateIdle: '대기', stateDoors: '승하차', stateRecall: '1F 화재복귀', stateRescue: '비상구조', stateStandby: '비상대기', stateEmReady: '독립 대기',
       secCarFloors: '호기별 이동 가능 층 설정',
       presetAll: '전층', presetSplit: '저·고층 분할', presetOddEven: '홀·짝수층',
       unservedWarn: list => `운행 가능한 엘리베이터가 없는 고립층 감지: ${list}`,
@@ -841,7 +856,9 @@
       logStop: (name, fl, ex, bo, cur, cap) => `${name} · ${fl} 정차 (하차 ${ex} / 승차 ${bo}, 탑승 ${cur}/${cap})`,
       logAlgo: name => `알고리즘 변경 → ${name}`,
       logTraffic: name => `교통 패턴 변경 → ${name}`,
-      logManual: (f, t, n) => `수동 호출: ${f} → ${t} (${n}명)`,
+      logManual: (f, t, n) => `수동 호출(승객용): ${f} → ${t} (${n}명)`,
+      logManualEm: (f, t, n) => `수동 호출(비상용 별도 버튼): ${f} → ${t} (${n}명)`,
+      logEmBtnDisabled: '응답 가능한 비상용 엘리베이터가 없습니다 (대수 또는 1F 비상대기 전용 설정 확인).',
       logTransfer: (f, m, t) => `환승 배차: ${f} → ${m}(환승) → ${t}`,
       logNoService: (f, t) => `운행 가능 호기 없음: ${f} → ${t} (호기·층설정 확인)`,
       logEmOn: n => `비상/화재 운전 가동: 일반 호기 1F 피난 복귀, 비상용 ${n}대 구조 투입.`,
@@ -962,7 +979,8 @@
     constructor(config, seed = 42) {
       this.config = {
         aboveFloors: 15, basementFloors: 3, floorHeight: 3.6,
-        elevatorCount: 4, emergencyElevatorCount: 1, emergencyNormalMode: 'assist',
+        elevatorCount: 4, emergencyElevatorCount: 1, emergencyNormalMode: 'separate',
+        emergencyCallRatio: 0,
         emergencyActive: false, buildingTemplate: 'office',
         maxSpeed: 3.6, accel: 1.4, capacity: 12,
         trafficPattern: 'morning', arrivalRatePerMin: 36,
@@ -1064,14 +1082,20 @@
       }
     }
 
-    carCanServe(car, lvl) {
+    carCanServe(car, lvl, callType = 'passenger') {
       if (this.config.emergencyActive) return car.isEmergency ? true : (lvl === this.groundIdx);
-      if (car.isEmergency && this.config.emergencyNormalMode === 'standby') return false;
+      const mode = this.config.emergencyNormalMode;
+      if (callType === 'emergency_hall') {
+        if (!car.isEmergency || mode === 'standby') return false;
+        return car.allowedFloors.has(lvl);
+      }
+      // Regular passenger hall button: only shared passenger group cars respond unless EM is in shared 'assist' mode
+      if (car.isEmergency && mode !== 'assist') return false;
       return car.allowedFloors.has(lvl);
     }
 
-    isFloorServed(lvl) {
-      return this.elevators.some(c => this.carCanServe(c, lvl));
+    isFloorServed(lvl, callType = 'passenger') {
+      return this.elevators.some(c => this.carCanServe(c, lvl, callType));
     }
 
     getUnservedFloors() {
@@ -1276,16 +1300,18 @@
       return { from, to };
     }
 
-    spawnPassenger(from, to, isSecondLeg = false, transferMeta = null) {
+    spawnPassenger(from, to, isSecondLeg = false, transferMeta = null, callType = 'passenger') {
       if (from === to) return null;
       from = clamp(from, 0, this.totalFloors - 1);
       to = clamp(to, 0, this.totalFloors - 1);
       if (this.config.emergencyActive && to !== this.groundIdx) to = this.groundIdx;
       if (from === to) return null;
 
+      const resolvedType = callType === 'emergency_hall' ? 'emergency_hall' : 'passenger';
       const dir = to > from ? 1 : -1;
       const p = {
         id: this.nextPassengerId++, from, to, finalTo: null, dir,
+        callType: resolvedType,
         spawnTime: this.time,
         originSpawnTime: transferMeta ? transferMeta.originSpawnTime : this.time,
         priorWait: transferMeta ? transferMeta.priorWait : 0,
@@ -1302,11 +1328,12 @@
 
     assignCall(p) {
       const algo = this.config.algorithm;
+      const cType = p.callType || 'passenger';
       let bestCar = null, bestScore = Infinity;
 
-      // 1. Direct eligible car serving BOTH p.from and p.to
+      // 1. Direct eligible car serving BOTH p.from and p.to for this hall button system
       for (const car of this.elevators) {
-        if (!this.carCanServe(car, p.from) || !this.carCanServe(car, p.to)) continue;
+        if (!this.carCanServe(car, p.from, cType) || !this.carCanServe(car, p.to, cType)) continue;
         const score = this.scoreCarForPassenger(car, p, algo);
         if (score < bestScore) { bestScore = score; bestCar = car; }
       }
@@ -1317,8 +1344,8 @@
         for (let lvl = 0; lvl < this.totalFloors; lvl++) if (lvl !== this.groundIdx) transferCandidates.push(lvl);
         for (const mid of transferCandidates) {
           if (mid === p.from || mid === p.to) continue;
-          const leg1Cars = this.elevators.filter(c => this.carCanServe(c, p.from) && this.carCanServe(c, mid));
-          const leg2Exists = this.elevators.some(c => this.carCanServe(c, mid) && this.carCanServe(c, p.to));
+          const leg1Cars = this.elevators.filter(c => this.carCanServe(c, p.from, cType) && this.carCanServe(c, mid, cType));
+          const leg2Exists = this.elevators.some(c => this.carCanServe(c, mid, cType) && this.carCanServe(c, p.to, cType));
           if (leg1Cars.length > 0 && leg2Exists) {
             p.finalTo = p.to; p.to = mid; p.dir = mid > p.from ? 1 : -1;
             for (const car of leg1Cars) {
@@ -1337,7 +1364,7 @@
         bestCar.stops.add(p.from);
         bestCar.aiDispatched = (algo === 'EXAONE_AI');
       } else if (!this.config.emergencyActive) {
-        this.addLog(T().logNoService(this.formatFloor(p.from), this.formatFloor(p.to)));
+        this.addLog(cType === 'emergency_hall' ? T().logEmBtnDisabled : T().logNoService(this.formatFloor(p.from), this.formatFloor(p.to)));
       }
     }
 
@@ -1433,9 +1460,10 @@
     rebalanceWaitingCalls() {
       const algo = this.config.algorithm;
       for (const p of this.waiting) {
+        const cType = p.callType || 'passenger';
         const curCar = this.elevators[p.assignedCar];
         const age = this.time - p.spawnTime;
-        const invalid = !curCar || !this.carCanServe(curCar, p.from) || !this.carCanServe(curCar, p.to);
+        const invalid = !curCar || !this.carCanServe(curCar, p.from, cType) || !this.carCanServe(curCar, p.to, cType);
         const assignedToFullCar = !!curCar && curCar.passengers.length >= this.config.capacity;
         if (invalid || assignedToFullCar || (algo === 'EXAONE_AI' && age > 22 && Math.abs(curCar.levelPos - p.from) > 4)) {
           if (curCar) curCar.assignedCalls.delete(p.id);
@@ -1475,7 +1503,8 @@
       const canBoardMore = !isStandbyEm && car.passengers.length < this.config.capacity;
       if (canBoardMore) {
         for (const p of this.waiting) {
-          if (p.assignedCar === car.id && this.carCanServe(car, p.from) && this.carCanServe(car, p.to)) {
+          const cType = p.callType || 'passenger';
+          if (p.assignedCar === car.id && this.carCanServe(car, p.from, cType) && this.carCanServe(car, p.to, cType)) {
             stopSet.add(p.from);
           }
         }
@@ -1483,7 +1512,8 @@
       car.stops = stopSet;
 
       if (stopSet.size === 0) {
-        if (!this.config.emergencyActive && algo === 'EXAONE_AI' && this.config.aiPolicy.rebalanceIdle && car.idleTimer > 4.0) {
+        const allowIdlePark = !this.config.emergencyActive && !(car.isEmergency && this.config.emergencyNormalMode !== 'assist');
+        if (allowIdlePark && algo === 'EXAONE_AI' && this.config.aiPolicy.rebalanceIdle && car.idleTimer > 4.0) {
           const ratios = this.config.aiPolicy.idleParkingRatios || [0.0, 0.35, 0.7];
           const ratio = ratios[car.id % ratios.length] || 0;
           let parkLvl = ratio < 0
@@ -1548,6 +1578,7 @@
             transferSpawns.push({
               from: floorLvl,
               to: p.finalTo,
+              callType: p.callType || 'passenger',
               meta: {
                 originSpawnTime: p.originSpawnTime ?? p.spawnTime,
                 priorWait: (p.priorWait || 0) + legWait,
@@ -1570,9 +1601,10 @@
       const allowBoarding = !(this.config.emergencyActive && !car.isEmergency) &&
         !(car.isEmergency && !this.config.emergencyActive && this.config.emergencyNormalMode === 'standby');
       for (const p of this.waiting) {
-        const canServeDest = this.carCanServe(car, p.to);
+        const cType = p.callType || 'passenger';
+        const canServeRoute = this.carCanServe(car, p.from, cType) && this.carCanServe(car, p.to, cType);
         const dcsFreeMatch = this.config.algorithm === 'DCS' && (car.dir === 0 || car.dir === p.dir) && (car.stops.has(p.to) || car.passengers.length === 0);
-        const canTake = allowBoarding && p.from === floorLvl && canServeDest && car.passengers.length < this.config.capacity &&
+        const canTake = allowBoarding && p.from === floorLvl && canServeRoute && car.passengers.length < this.config.capacity &&
           (p.assignedCar === car.id || dcsFreeMatch || (this.config.algorithm !== 'DCS' && (car.dir === 0 || car.dir === p.dir)));
         if (canTake) {
           p.boardTime = this.time;
@@ -1597,7 +1629,7 @@
       for (const p of overflowToReassign) this.assignCall(p);
 
       // Spawn 2nd leg for transfer passengers while preserving cumulative wait & ride time
-      for (const tr of transferSpawns) this.spawnPassenger(tr.from, tr.to, true, tr.meta);
+      for (const tr of transferSpawns) this.spawnPassenger(tr.from, tr.to, true, tr.meta, tr.callType);
 
       if (exited > 0 || boarded > 0) {
         this.addLog(T().logStop(car.name, this.formatFloor(floorLvl), exited, boarded, car.passengers.length, this.config.capacity));
@@ -1614,11 +1646,13 @@
       if (car.passengers.some(p => p.to === floorLvl)) return true;
       const isStandbyEm = !this.config.emergencyActive && car.isEmergency && this.config.emergencyNormalMode === 'standby';
       if (isStandbyEm || car.passengers.length >= this.config.capacity) return false;
-      return this.waiting.some(p =>
-        p.from === floorLvl &&
-        this.carCanServe(car, p.to) &&
-        (p.assignedCar === car.id || car.dir === 0 || car.dir === p.dir)
-      );
+      return this.waiting.some(p => {
+        const cType = p.callType || 'passenger';
+        return p.from === floorLvl &&
+          this.carCanServe(car, p.from, cType) &&
+          this.carCanServe(car, p.to, cType) &&
+          (p.assignedCar === car.id || car.dir === 0 || car.dir === p.dir);
+      });
     }
 
     step(dt) {
@@ -1629,7 +1663,12 @@
         while (this.spawnAccum >= 1) {
           this.spawnAccum -= 1;
           const { from, to } = this.sampleOriginDest();
-          this.spawnPassenger(from, to);
+          const ratio = Number(this.config.emergencyCallRatio) || 0;
+          const useEmBtn = this.config.emergencyElevatorCount > 0 &&
+            this.config.emergencyNormalMode !== 'standby' &&
+            ratio > 0 &&
+            this.rng() < (ratio / 100);
+          this.spawnPassenger(from, to, false, null, useEmBtn ? 'emergency_hall' : 'passenger');
         }
       }
       if (Math.floor(this.time / 2) !== Math.floor((this.time - dt) / 2)) {
@@ -1703,7 +1742,8 @@
             const lvl = Math.round(car.levelPos);
             for (let i = this.waiting.length - 1; i >= 0; i--) {
               const p = this.waiting[i];
-              if (p.from === lvl && p.assignedCar === car.id && this.carCanServe(car, p.to) && car.passengers.length < this.config.capacity) {
+              const cType = p.callType || 'passenger';
+              if (p.from === lvl && p.assignedCar === car.id && this.carCanServe(car, p.from, cType) && this.carCanServe(car, p.to, cType) && car.passengers.length < this.config.capacity) {
                 p.boardTime = this.time;
                 this.recordFloorBoardWait(p.from, this.time - p.spawnTime);
                 car.assignedCalls.delete(p.id);
@@ -2149,11 +2189,16 @@
           const y = sim.levelToY(lvl);
           for (let idx = 0; idx < Math.min(list.length, 16); idx++) {
             const p = list[idx], waitAge = sim.time - p.spawnTime;
+            const isEmCall = p.callType === 'emergency_hall';
             const assignedX = (p.assignedCar !== null && p.assignedCar < nCars) ? carX(p.assignedCar) : 0;
             const px = clamp(assignedX + ((idx % 4) - 1.5) * 0.52 + p.slotOffset * 0.2, -bldgW*0.46, bldgW*0.46);
             const pz = 3.55 + Math.floor(idx / 4) * 0.52;
-            const bodyCol = (sim.config.emergencyActive || waitAge > 28) ? [0.93, 0.27, 0.27] : (p.dir > 0 ? [0.10, 0.76, 0.52] : [0.09, 0.65, 0.92]);
-            this.drawBox(vp, px, y + 0.68, pz, 0.30, 1.0, 0.26, bodyCol, waitAge > 28 ? 0.35 : 0.15);
+            const bodyCol = (sim.config.emergencyActive || waitAge > 28)
+              ? [0.93, 0.27, 0.27]
+              : isEmCall
+                ? [0.96, 0.42, 0.14]
+                : (p.dir > 0 ? [0.10, 0.76, 0.52] : [0.09, 0.65, 0.92]);
+            this.drawBox(vp, px, y + 0.68, pz, 0.30, 1.0, 0.26, bodyCol, (waitAge > 28 || isEmCall) ? 0.35 : 0.15);
             this.drawBox(vp, px, y + 1.36, pz, 0.26, 0.26, 0.26, [0.96, 0.85, 0.75], 0.1);
           }
         }
@@ -2191,8 +2236,9 @@
 
       const waitByF = new Map();
       for (const p of sim.waiting) {
-        const e = waitByF.get(p.from) || { up: 0, down: 0, maxWait: 0 };
+        const e = waitByF.get(p.from) || { up: 0, down: 0, em: 0, maxWait: 0 };
         if (p.dir > 0) e.up++; else e.down++;
+        if (p.callType === 'emergency_hall') e.em++;
         e.maxWait = Math.max(e.maxWait, sim.time - p.spawnTime);
         waitByF.set(p.from, e);
       }
@@ -2219,13 +2265,15 @@
         if (wc && (wc.up + wc.down > 0)) {
           const ptR = Mat4.project(vp, geo.bldgW*0.5 + 1.1, y, 4.4, w, h);
           if (ptR && ptR.x > 10 && ptR.x < w - 10 && ptR.y > 18 && ptR.y < h - 18) {
-            const text = `${wc.up > 0 ? '▲' + wc.up : ''}${wc.up > 0 && wc.down > 0 ? ' ' : ''}${wc.down > 0 ? '▼' + wc.down : ''}`;
+            const emTag = wc.em > 0 ? `EM:${wc.em} ` : '';
+            const text = `${emTag}${wc.up > 0 ? '▲' + wc.up : ''}${wc.up > 0 && wc.down > 0 ? ' ' : ''}${wc.down > 0 ? '▼' + wc.down : ''}`;
             const tw = ctx.measureText(text).width + 10;
             const urgent = sim.config.emergencyActive || wc.maxWait > 28;
-            ctx.fillStyle = urgent ? 'rgba(220,38,38,0.92)' : (pal.isLight ? 'rgba(255,255,255,0.92)' : 'rgba(15,23,42,0.88)');
-            ctx.strokeStyle = urgent ? '#ef4444' : pal.hudBorder; ctx.lineWidth = 1;
+            const hasEmBtn = wc.em > 0 && !urgent;
+            ctx.fillStyle = urgent ? 'rgba(220,38,38,0.92)' : hasEmBtn ? 'rgba(154,52,18,0.92)' : (pal.isLight ? 'rgba(255,255,255,0.92)' : 'rgba(15,23,42,0.88)');
+            ctx.strokeStyle = urgent ? '#ef4444' : hasEmBtn ? '#f97316' : pal.hudBorder; ctx.lineWidth = 1;
             ctx.beginPath(); ctx.roundRect(ptR.x, ptR.y - 9, tw, 18, 4); ctx.fill(); ctx.stroke();
-            ctx.textAlign = 'left'; ctx.fillStyle = urgent ? '#ffffff' : pal.hudText;
+            ctx.textAlign = 'left'; ctx.fillStyle = (urgent || hasEmBtn) ? '#ffffff' : pal.hudText;
             ctx.fillText(text, ptR.x + 5, ptR.y);
           }
         }
@@ -2257,19 +2305,19 @@
   const SCENARIOS = {
     office30: {
       nameKey: 'scenOffice', aboveFloors: 30, basementFloors: 6, floorHeight: 3.8,
-      elevatorCount: 6, emergencyElevatorCount: 2, emergencyNormalMode: 'assist',
+      elevatorCount: 6, emergencyElevatorCount: 2, emergencyNormalMode: 'separate', emergencyCallRatio: 5,
       buildingTemplate: 'office', maxSpeed: 5.1, capacity: 16,
       trafficPattern: 'morning', arrivalRatePerMin: 60, algorithm: 'DCS', zoneScheme: 'low_high'
     },
     mixed24: {
       nameKey: 'scenMixed', aboveFloors: 24, basementFloors: 5, floorHeight: 3.6,
-      elevatorCount: 5, emergencyElevatorCount: 1, emergencyNormalMode: 'assist',
+      elevatorCount: 5, emergencyElevatorCount: 1, emergencyNormalMode: 'separate', emergencyCallRatio: 5,
       buildingTemplate: 'mixed', maxSpeed: 4.5, capacity: 14,
       trafficPattern: 'lunch', arrivalRatePerMin: 48, algorithm: 'LOOK', zoneScheme: 'odd_even'
     },
     hospital14: {
       nameKey: 'scenHosp', aboveFloors: 14, basementFloors: 3, floorHeight: 4.0,
-      elevatorCount: 4, emergencyElevatorCount: 2, emergencyNormalMode: 'standby',
+      elevatorCount: 4, emergencyElevatorCount: 2, emergencyNormalMode: 'separate', emergencyCallRatio: 15,
       buildingTemplate: 'hospital', maxSpeed: 3.3, capacity: 16,
       trafficPattern: 'balanced', arrivalRatePerMin: 42, algorithm: 'NEAREST', zoneScheme: 'all'
     }
@@ -2277,7 +2325,8 @@
 
   let sim = new ElevatorSimulation({
     aboveFloors: 15, basementFloors: 3, floorHeight: 3.6,
-    elevatorCount: 4, emergencyElevatorCount: 1, emergencyNormalMode: 'assist',
+    elevatorCount: 4, emergencyElevatorCount: 1, emergencyNormalMode: 'separate',
+    emergencyCallRatio: 0,
     emergencyActive: false, buildingTemplate: 'office',
     maxSpeed: 3.6, capacity: 12, trafficPattern: 'morning', arrivalRatePerMin: 36,
     algorithm: 'LOOK', aiPolicy: { ...DEFAULT_AI_POLICY }
@@ -2311,6 +2360,7 @@
         elevatorCount: sim.config.elevatorCount,
         emergencyElevatorCount: sim.config.emergencyElevatorCount,
         emergencyNormalMode: sim.config.emergencyNormalMode,
+        emergencyCallRatio: sim.config.emergencyCallRatio,
         buildingTemplate: sim.config.buildingTemplate,
         maxSpeed: sim.config.maxSpeed,
         capacity: sim.config.capacity,
@@ -2343,6 +2393,7 @@
     setVal('inp-elev-count', sim.config.elevatorCount);
     setVal('inp-em-count', sim.config.emergencyElevatorCount);
     setVal('sel-em-mode', sim.config.emergencyNormalMode);
+    setVal('inp-em-call-ratio', sim.config.emergencyCallRatio ?? 0);
     setVal('inp-speed', sim.config.maxSpeed);
     setVal('inp-cap', sim.config.capacity);
     setVal('inp-rate', sim.config.arrivalRatePerMin);
@@ -2356,7 +2407,8 @@
     sim.config.floorHeight = clamp(Number(c.floorHeight) || 3.6, 2.8, 5.0);
     sim.config.elevatorCount = clamp(Number(c.elevatorCount) || 4, 1, 8);
     sim.config.emergencyElevatorCount = clamp(Number(c.emergencyElevatorCount ?? 1), 0, 2);
-    sim.config.emergencyNormalMode = c.emergencyNormalMode === 'standby' ? 'standby' : 'assist';
+    sim.config.emergencyNormalMode = ['separate', 'standby', 'assist'].includes(c.emergencyNormalMode) ? c.emergencyNormalMode : 'separate';
+    sim.config.emergencyCallRatio = clamp(Number(c.emergencyCallRatio ?? 0), 0, 25);
     sim.config.buildingTemplate = ['office', 'mixed', 'residential', 'hospital'].includes(c.buildingTemplate) ? c.buildingTemplate : 'office';
     sim.config.maxSpeed = clamp(Number(c.maxSpeed) || 3.6, 1.5, 6.0);
     sim.config.capacity = clamp(Number(c.capacity) || 12, 6, 20);
@@ -2574,6 +2626,8 @@
     setText('t-leg-up', t.legUp); setText('t-leg-down', t.legDown);
     setText('t-leg-doors', t.legDoors); setText('t-leg-em', t.legEm);
     setText('t-manual-lbl', t.manualLbl); setText('btn-manual-call', t.dispatch);
+    const ctSel = document.getElementById('call-type');
+    if (ctSel) { ctSel.options[0].textContent = t.callTypePax; ctSel.options[1].textContent = t.callTypeEm; }
     setText('btn-burst-up', t.burstUp); setText('btn-burst-down', t.burstDown);
     setText('t-kpi-wait', t.kpiWait); setText('t-kpi-max', t.kpiMax);
     setText('t-kpi-ride', t.kpiRide); setText('t-kpi-served', t.kpiServed); setText('t-kpi-energy', t.kpiEnergy);
@@ -2586,7 +2640,12 @@
     setText('t-sec-fleet', t.secFleet); setText('t-lbl-count', t.lblCount);
     setText('t-lbl-em-count', t.lblEmCount); setText('t-lbl-em-mode', t.lblEmMode);
     const emSel = document.getElementById('sel-em-mode');
-    if (emSel) { emSel.options[0].textContent = t.emModeAssist; emSel.options[1].textContent = t.emModeStandby; }
+    if (emSel) {
+      emSel.options[0].textContent = t.emModeSeparate;
+      emSel.options[1].textContent = t.emModeStandby;
+      emSel.options[2].textContent = t.emModeAssist;
+    }
+    setText('t-lbl-em-ratio', t.lblEmRatio);
     setText('t-lbl-speed', t.lblSpeed); setText('t-lbl-cap', t.lblCap);
     setText('t-sec-traffic', t.secTraffic);
     setText('t-tr-m1', t.trM1); setText('t-tr-m2', t.trM2);
@@ -2709,6 +2768,8 @@
     document.getElementById('total-height-label').textContent = t.totalH(totalH);
     document.getElementById('val-elev-count').textContent = String(sim.config.elevatorCount);
     document.getElementById('val-em-count').textContent = String(sim.config.emergencyElevatorCount);
+    const emRatioEl = document.getElementById('val-em-ratio');
+    if (emRatioEl) emRatioEl.textContent = t.valEmRatio(sim.config.emergencyCallRatio ?? 0);
     document.getElementById('val-speed').textContent = `${sim.config.maxSpeed.toFixed(1)} m/s`;
     document.getElementById('val-cap').textContent = t.paxUnit(sim.config.capacity);
     document.getElementById('val-rate').textContent = t.valRate(sim.config.arrivalRatePerMin);
@@ -2801,8 +2862,9 @@
       if (sim.config.emergencyActive) {
         if (car.isEmergency) { stateStr = t.stateRescue; dotCol = '#ef4444'; }
         else { stateStr = t.stateRecall; dotCol = '#f59e0b'; }
-      } else if (car.isEmergency && sim.config.emergencyNormalMode === 'standby' && car.state === 'IDLE') {
-        stateStr = t.stateStandby; dotCol = '#ef4444';
+      } else if (car.isEmergency && car.state === 'IDLE') {
+        if (sim.config.emergencyNormalMode === 'standby') { stateStr = t.stateStandby; dotCol = '#ef4444'; }
+        else if (sim.config.emergencyNormalMode === 'separate') { stateStr = t.stateEmReady; dotCol = '#f97316'; }
       }
       const rangeTag = car.allowedFloors.size < sim.totalFloors ? ` · ${car.allowedFloors.size}F` : '';
       return `
@@ -3254,6 +3316,7 @@
       sim.config.elevatorCount = sc.elevatorCount;
       sim.config.emergencyElevatorCount = sc.emergencyElevatorCount;
       sim.config.emergencyNormalMode = sc.emergencyNormalMode;
+      sim.config.emergencyCallRatio = sc.emergencyCallRatio ?? 0;
       sim.config.buildingTemplate = sc.buildingTemplate;
       sim.config.maxSpeed = sc.maxSpeed;
       sim.config.capacity = sc.capacity;
@@ -3317,6 +3380,11 @@
     refreshTelemetryUI();
     saveStateToStorage();
   });
+  document.getElementById('inp-em-call-ratio')?.addEventListener('input', e => {
+    sim.config.emergencyCallRatio = Number(e.target.value);
+    updateHeaderBadges();
+    saveStateToStorage();
+  });
   document.getElementById('inp-speed').addEventListener('input', e => { sim.config.maxSpeed = Number(e.target.value); updateHeaderBadges(); saveStateToStorage(); });
   document.getElementById('inp-cap').addEventListener('input', e => { sim.config.capacity = Number(e.target.value); updateHeaderBadges(); saveStateToStorage(); });
   document.getElementById('inp-rate').addEventListener('input', e => { sim.config.arrivalRatePerMin = Number(e.target.value); updateHeaderBadges(); saveStateToStorage(); });
@@ -3376,11 +3444,23 @@
     });
   });
 
+  document.getElementById('call-type')?.addEventListener('change', e => {
+    const btn = document.getElementById('btn-manual-call');
+    if (!btn) return;
+    const isEm = e.target.value === 'emergency_hall';
+    btn.classList.toggle('btn-danger', isEm);
+    btn.classList.toggle('btn-primary', !isEm);
+    btn.setAttribute('data-active', String(isEm));
+  });
+
   document.getElementById('btn-manual-call').addEventListener('click', () => {
+    const callType = document.getElementById('call-type')?.value === 'emergency_hall' ? 'emergency_hall' : 'passenger';
     const f = Number(document.getElementById('call-from').value), t = Number(document.getElementById('call-to').value), n = Number(document.getElementById('call-count').value);
     if (f === t) return;
-    for (let i = 0; i < n; i++) sim.spawnPassenger(f, t);
-    sim.addLog(T().logManual(sim.formatFloor(f), sim.formatFloor(t), n));
+    for (let i = 0; i < n; i++) sim.spawnPassenger(f, t, false, null, callType);
+    sim.addLog(callType === 'emergency_hall'
+      ? T().logManualEm(sim.formatFloor(f), sim.formatFloor(t), n)
+      : T().logManual(sim.formatFloor(f), sim.formatFloor(t), n));
   });
   document.getElementById('btn-burst-up').addEventListener('click', () => {
     const prevPat = sim.config.trafficPattern; sim.config.trafficPattern = 'morning';

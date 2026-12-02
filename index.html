@@ -415,9 +415,9 @@
               <div class="row-between" style="padding-top:2px;">
                 <span id="t-lbl-em-mode" class="muted">Emergency Car Call System</span>
                 <select id="sel-em-mode" class="select">
-                  <option value="separate" selected>Separate Hall Button (EM Only)</option>
-                  <option value="standby">Standby at 1F Only</option>
-                  <option value="assist">Shared Group Assist</option>
+                  <option value="separate" selected>Separate Button (Not Linked · Default)</option>
+                  <option value="standby">1F Standby Only (Fire Only)</option>
+                  <option value="assist">Call With Passengers (Shared Group)</option>
                 </select>
               </div>
               <div>
@@ -669,7 +669,7 @@
       secFleet: 'Elevator Fleet & Emergency Cars',
       lblCount: 'Passenger Cars', lblEmCount: 'Emergency Cars',
       lblEmMode: 'Emergency Car Call System',
-      emModeSeparate: 'Separate Hall Button (EM Only)', emModeStandby: 'Standby at 1F Only', emModeAssist: 'Shared Group Assist',
+      emModeSeparate: 'Separate Button (Not Linked · Default)', emModeStandby: '1F Standby Only (Fire Only)', emModeAssist: 'Call With Passengers (Shared Group)',
       lblEmRatio: 'Auto EM Separate-Button Calls', valEmRatio: n => n === 0 ? '0% (Manual Only)' : `${n}%`,
       lblSpeed: 'Max Speed', lblCap: 'Capacity',
       secTraffic: 'Passenger Traffic Pattern',
@@ -794,8 +794,8 @@
       lblFh: '층고 (Floor-to-Floor 높이)',
       secFleet: '엘리베이터 대수 · 비상용 엘리베이터',
       lblCount: '일반 승객용', lblEmCount: '비상용 엘베',
-      lblEmMode: '비상용 호출 계통 (평상시)',
-      emModeSeparate: '독립 홀 버튼 분리 (별도 호출 시만)', emModeStandby: '1F 비상 대기 전용', emModeAssist: '승객용 군관리 통합 보조',
+      lblEmMode: '비상용 호출 연동 (평상시)',
+      emModeSeparate: '승객 호출 미연동 · 별도 버튼만 (기본)', emModeStandby: '1F 비상 대기 전용 (화재 시만)', emModeAssist: '승객용과 함께 호출 (군관리 연동)',
       lblEmRatio: '비상용 별도 버튼 자동 호출 비율', valEmRatio: n => n === 0 ? '0% (수동 호출 전용)' : `${n}%`,
       lblSpeed: '최고 속도', lblCap: '대당 정원',
       secTraffic: '승객 교통 패턴 (용도·인원 반영)',
@@ -2301,7 +2301,7 @@
   /* =========================================================
      4. APPLICATION STATE, CAR/FLOOR EDITORS, EXAONE AI & EVENTS
      ========================================================= */
-  const STORAGE_KEY = 'elevator_3d_sim_v2';
+  const STORAGE_KEY = 'elevator_3d_sim_v3';
   const SCENARIOS = {
     office30: {
       nameKey: 'scenOffice', aboveFloors: 30, basementFloors: 6, floorHeight: 3.8,
@@ -2350,7 +2350,7 @@
 
   function serializeState() {
     return {
-      version: 2,
+      version: 3,
       lang: currentLang,
       theme: document.documentElement.classList.contains('light') ? 'light' : 'dark',
       config: {

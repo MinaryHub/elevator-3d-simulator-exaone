@@ -271,6 +271,20 @@ test('Separate hall button system isolates passenger calls from emergency cars u
   for (let i = 0; i < 400; i++) sim.step(0.1);
   assert.equal(sim.completedCount, 11, 'EM1 must complete the separate-button trip');
   assert.ok(emCar.travelMeters > 20, 'EM1 should have traveled to serve separate-button call');
+
+  // 3. Switch to 'assist' (Call With Passengers) -> EM1 can now be called together with passenger calls
+  const emTravelBeforeAssist = emCar.travelMeters;
+  sim.config.emergencyNormalMode = 'assist';
+  // Move passenger cars far away (top floor) and put EM1 right at 1F so EM1 wins passenger call dispatch
+  sim.elevators.forEach(c => {
+    if (!c.isEmergency) { c.levelPos = f8; c.dir = 1; c.state = 'MOVING'; }
+    else { c.levelPos = f1; c.dir = 0; c.state = 'IDLE'; }
+  });
+  const sharedPax = sim.spawnPassenger(f1, f8, false, null, 'passenger');
+  assert.equal(sharedPax.assignedCar, emCar.id, 'assist mode should allow EM1 to be dispatched for passenger hall calls');
+  for (let i = 0; i < 400; i++) sim.step(0.1);
+  assert.equal(sim.completedCount, 12, 'shared passenger call must complete in assist mode');
+  assert.ok(emCar.travelMeters > emTravelBeforeAssist + 10, 'EM1 should travel to serve passenger call when assist mode is enabled');
 });
 
 function createMockRes() {

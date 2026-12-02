@@ -84,6 +84,18 @@
     .seg-btn { border: 0; background: transparent; padding: 6px 8px; font-size: 12px; font-weight: 500; }
     .seg-btn:hover { background: var(--card); }
     .seg-btn[data-active="true"] { background: var(--primary); color: var(--primary-fg); }
+    .speed-custom {
+      display: inline-flex; align-items: center; gap: 1px;
+      padding: 0 6px 0 4px; border-left: 1px solid var(--border);
+      background: var(--content);
+    }
+    .speed-custom input {
+      width: 40px; border: 0; outline: none; background: transparent;
+      text-align: right; font-size: 12px; font-weight: 600; color: inherit;
+      padding: 4px 0; -moz-appearance: textfield;
+    }
+    .speed-custom input::-webkit-outer-spin-button,
+    .speed-custom input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
 
     /* Main Split (Full-Viewport Responsive) */
     .main-grid {
@@ -234,12 +246,18 @@
         <span id="sim-clock" class="mono xs subcard" style="padding:5px 9px;">00:00.0</span>
         <button id="btn-emergency" class="btn btn-danger" data-active="false">Emergency Mode</button>
         <button id="btn-play" class="btn btn-primary">Pause</button>
-        <div class="seg-group">
+        <div class="seg-group" aria-label="Simulation speed">
           <button data-speed="0.5" class="seg-btn speed-btn">0.5x</button>
           <button data-speed="1" class="seg-btn speed-btn" data-active="true">1x</button>
-          <button data-speed="2" class="seg-btn speed-btn">2x</button>
           <button data-speed="4" class="seg-btn speed-btn">4x</button>
-          <button data-speed="8" class="seg-btn speed-btn">8x</button>
+          <button data-speed="10" class="seg-btn speed-btn">10x</button>
+          <button data-speed="25" class="seg-btn speed-btn">25x</button>
+          <button data-speed="50" class="seg-btn speed-btn">50x</button>
+          <button data-speed="100" class="seg-btn speed-btn">100x</button>
+          <label class="speed-custom" title="0.5x – 100x">
+            <input id="inp-sim-speed" class="mono" type="number" min="0.5" max="100" step="0.5" value="1" aria-label="Custom speed multiplier" />
+            <span class="muted xs">x</span>
+          </label>
         </div>
         <button id="btn-reset" class="btn">Reset</button>
         <div class="seg-group" aria-label="Language toggle">
@@ -2845,8 +2863,13 @@
 
   function refreshTelemetryUI() {
     const t = T(), m = sim.getMetrics();
-    document.getElementById('sim-clock').textContent =
-      `${String(Math.floor(sim.time / 60)).padStart(2, '0')}:${(sim.time % 60).toFixed(1).padStart(4, '0')}`;
+    const totalSec = Math.max(0, sim.time);
+    const hrs = Math.floor(totalSec / 3600);
+    const mins = Math.floor((totalSec % 3600) / 60);
+    const secs = totalSec % 60;
+    document.getElementById('sim-clock').textContent = hrs > 0
+      ? `${String(hrs).padStart(2, '0')}:${String(mins).padStart(2, '0')}:${String(Math.floor(secs)).padStart(2, '0')}`
+      : `${String(mins).padStart(2, '0')}:${secs.toFixed(1).padStart(4, '0')}`;
     document.getElementById('kpi-avg-wait').textContent = `${m.avgWait.toFixed(1)}s`;
     document.getElementById('kpi-max-wait').textContent = `${m.maxWait.toFixed(1)}s`;
     document.getElementById('kpi-avg-ride').textContent = `${m.avgRide.toFixed(1)}s`;
@@ -3256,11 +3279,20 @@
     isPlaying = !isPlaying;
     document.getElementById('btn-play').textContent = isPlaying ? T().pause : T().resume;
   });
+  function setSimSpeed(val) {
+    const parsed = Number(val);
+    if (!Number.isFinite(parsed)) return;
+    simSpeed = clamp(Math.round(parsed * 10) / 10, 0.5, 100);
+    document.querySelectorAll('.speed-btn').forEach(b => b.setAttribute('data-active', String(Number(b.dataset.speed) === simSpeed)));
+    const inp = document.getElementById('inp-sim-speed');
+    if (inp && Number(inp.value) !== simSpeed) inp.value = String(simSpeed);
+  }
   document.querySelectorAll('.speed-btn').forEach(btn => {
-    btn.addEventListener('click', () => {
-      simSpeed = Number(btn.dataset.speed);
-      document.querySelectorAll('.speed-btn').forEach(b => b.setAttribute('data-active', String(Number(b.dataset.speed) === simSpeed)));
-    });
+    btn.addEventListener('click', () => setSimSpeed(btn.dataset.speed));
+  });
+  document.getElementById('inp-sim-speed')?.addEventListener('change', e => setSimSpeed(e.target.value));
+  document.getElementById('inp-sim-speed')?.addEventListener('keydown', e => {
+    if (e.key === 'Enter') { setSimSpeed(e.target.value); e.target.blur(); }
   });
   document.getElementById('btn-reset').addEventListener('click', () => rebuildBuilding(false, true));
   document.querySelectorAll('.lang-btn').forEach(btn => btn.addEventListener('click', () => { applyLanguage(btn.dataset.lang); saveStateToStorage(); }));
@@ -3579,12 +3611,17 @@
     prevTs = ts;
     if (isPlaying && realDt > 0) {
       const scaledDt = realDt * simSpeed;
-      const subSteps = Math.max(1, Math.ceil(scaledDt / 0.05));
-      for (let i = 0; i < subSteps; i++) sim.step(scaledDt / subSteps);
-      if (sim.time - lastTrendSample >= 1.5) {
-        lastTrendSample = sim.time;
-        trendHistory.push({ t: sim.time, avgWait: sim.getMetrics().avgWait });
-        if (trendHistory.length > 90) trendHistory.shift();
+      const maxSubDt = simSpeed > 16 ? 0.1 : 0.05;
+      const subSteps = Math.max(1, Math.ceil(scaledDt / maxSubDt));
+      const stepDt = scaledDt / subSteps;
+      const trendInterval = simSpeed >= 25 ? Math.max(2, simSpeed * 0.15) : 1.5;
+      for (let i = 0; i < subSteps; i++) {
+        sim.step(stepDt);
+        if (sim.time - lastTrendSample >= trendInterval) {
+          lastTrendSample = sim.time;
+          trendHistory.push({ t: sim.time, avgWait: sim.getMetrics().avgWait });
+          if (trendHistory.length > 90) trendHistory.shift();
+        }
       }
     }
     scene.render(sim, realDt);

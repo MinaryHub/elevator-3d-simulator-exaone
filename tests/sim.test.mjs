@@ -285,6 +285,15 @@ test('Separate hall button system isolates passenger calls from emergency cars u
   for (let i = 0; i < 400; i++) sim.step(0.1);
   assert.equal(sim.completedCount, 12, 'shared passenger call must complete in assist mode');
   assert.ok(emCar.travelMeters > emTravelBeforeAssist + 10, 'EM1 should travel to serve passenger call when assist mode is enabled');
+
+  // 4. Default config (separate mode + default 15% EM separate-button usage) -> EM1 naturally serves passengers
+  const defSim = new simMod.ElevatorSimulation({ arrivalRatePerMin: 48 }, 2026);
+  defSim.headless = true;
+  assert.equal(defSim.config.emergencyNormalMode, 'separate');
+  assert.equal(defSim.config.emergencyCallRatio, 15);
+  for (let i = 0; i < 1200; i++) defSim.step(0.1);
+  const defEm = defSim.elevators.find(c => c.isEmergency);
+  assert.ok(defEm.servedCount > 0 && defEm.travelMeters > 30, 'default separate-button usage should naturally dispatch EM1 for passengers pressing the EM button');
 });
 
 function createMockRes() {

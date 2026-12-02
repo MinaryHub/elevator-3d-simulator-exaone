@@ -439,8 +439,8 @@
                 </select>
               </div>
               <div>
-                <div class="row-between"><span id="t-lbl-em-ratio" class="muted">Auto EM Separate-Button Calls</span><span id="val-em-ratio" class="mono">0% (Manual Only)</span></div>
-                <input id="inp-em-call-ratio" type="range" min="0" max="25" step="5" value="0" />
+                <div class="row-between"><span id="t-lbl-em-ratio" class="muted">Passenger EM Separate-Button Usage</span><span id="val-em-ratio" class="mono">15% of pax</span></div>
+                <input id="inp-em-call-ratio" type="range" min="0" max="50" step="5" value="15" />
               </div>
               <div class="grid-2">
                 <div>
@@ -688,7 +688,7 @@
       lblCount: 'Passenger Cars', lblEmCount: 'Emergency Cars',
       lblEmMode: 'Emergency Car Call System',
       emModeSeparate: 'Separate Button (Not Linked · Default)', emModeStandby: '1F Standby Only (Fire Only)', emModeAssist: 'Call With Passengers (Shared Group)',
-      lblEmRatio: 'Auto EM Separate-Button Calls', valEmRatio: n => n === 0 ? '0% (Manual Only)' : `${n}%`,
+      lblEmRatio: 'Passenger EM Separate-Button Usage', valEmRatio: n => n === 0 ? '0% (Disabled)' : `${n}% of pax`,
       lblSpeed: 'Max Speed', lblCap: 'Capacity',
       secTraffic: 'Passenger Traffic Pattern',
       trM1: 'Morning Rush', trM2: 'Lobby/Parking → Work',
@@ -814,7 +814,7 @@
       lblCount: '일반 승객용', lblEmCount: '비상용 엘베',
       lblEmMode: '비상용 호출 연동 (평상시)',
       emModeSeparate: '승객 호출 미연동 · 별도 버튼만 (기본)', emModeStandby: '1F 비상 대기 전용 (화재 시만)', emModeAssist: '승객용과 함께 호출 (군관리 연동)',
-      lblEmRatio: '비상용 별도 버튼 자동 호출 비율', valEmRatio: n => n === 0 ? '0% (수동 호출 전용)' : `${n}%`,
+      lblEmRatio: '승객의 비상용 별도 버튼 이용 비율', valEmRatio: n => n === 0 ? '0% (이용 안 함)' : `전체 승객의 ${n}%`,
       lblSpeed: '최고 속도', lblCap: '대당 정원',
       secTraffic: '승객 교통 패턴 (용도·인원 반영)',
       trM1: '출근 러시', trM2: '로비·주차 → 오피스',
@@ -998,7 +998,7 @@
       this.config = {
         aboveFloors: 15, basementFloors: 3, floorHeight: 3.6,
         elevatorCount: 4, emergencyElevatorCount: 1, emergencyNormalMode: 'separate',
-        emergencyCallRatio: 0,
+        emergencyCallRatio: 15,
         emergencyActive: false, buildingTemplate: 'office',
         maxSpeed: 3.6, accel: 1.4, capacity: 12,
         trafficPattern: 'morning', arrivalRatePerMin: 36,
@@ -1085,7 +1085,7 @@
           levelPos: initLvl, velocity: 0, dir: 0,
           state: 'IDLE', doorOpen: 0, stateTimer: 0, targetLevel: null,
           passengers: [], assignedCalls: new Set(), stops: new Set(),
-          energyWh: 0, travelMeters: 0, aiDispatched: false, idleTimer: 0
+          energyWh: 0, travelMeters: 0, servedCount: 0, aiDispatched: false, idleTimer: 0
         });
       }
       this.updateZones();
@@ -1396,7 +1396,7 @@
       const movingToward = car.dir === 0 || (car.dir > 0 && p.from >= car.levelPos - 0.15) || (car.dir < 0 && p.from <= car.levelPos + 0.15);
       const sameDir = car.dir === 0 || car.dir === p.dir;
       // Slightly prefer regular passenger cars over emergency assist car when equal
-      const emSoftPenalty = (!this.config.emergencyActive && car.isEmergency) ? 3.5 : 0;
+      const emSoftPenalty = (!this.config.emergencyActive && car.isEmergency) ? 1.5 : 0;
 
       if (this.config.emergencyActive) {
         return dist + car.stops.size * 1.2 + fullPenalty;
@@ -1613,6 +1613,7 @@
         } else remaining.push(p);
       }
       car.passengers = remaining;
+      car.servedCount += exited;
 
       let boarded = 0; const stillWaiting = [];
       const overflowToReassign = [];
@@ -1682,10 +1683,18 @@
           this.spawnAccum -= 1;
           const { from, to } = this.sampleOriginDest();
           const ratio = Number(this.config.emergencyCallRatio) || 0;
+          let effProb = ratio / 100;
+          if (effProb > 0 && this.config.emergencyNormalMode === 'separate') {
+            let floorPassQueue = 0;
+            for (const wp of this.waiting) {
+              if (wp.from === from && (wp.callType || 'passenger') === 'passenger') floorPassQueue++;
+            }
+            if (floorPassQueue >= 4) effProb = Math.min(0.65, effProb * 1.8);
+          }
           const useEmBtn = this.config.emergencyElevatorCount > 0 &&
             this.config.emergencyNormalMode !== 'standby' &&
-            ratio > 0 &&
-            this.rng() < (ratio / 100);
+            effProb > 0 &&
+            this.rng() < effProb;
           this.spawnPassenger(from, to, false, null, useEmBtn ? 'emergency_hall' : 'passenger');
         }
       }
@@ -2319,23 +2328,23 @@
   /* =========================================================
      4. APPLICATION STATE, CAR/FLOOR EDITORS, EXAONE AI & EVENTS
      ========================================================= */
-  const STORAGE_KEY = 'elevator_3d_sim_v3';
+  const STORAGE_KEY = 'elevator_3d_sim_v4';
   const SCENARIOS = {
     office30: {
       nameKey: 'scenOffice', aboveFloors: 30, basementFloors: 6, floorHeight: 3.8,
-      elevatorCount: 6, emergencyElevatorCount: 2, emergencyNormalMode: 'separate', emergencyCallRatio: 5,
+      elevatorCount: 6, emergencyElevatorCount: 2, emergencyNormalMode: 'separate', emergencyCallRatio: 15,
       buildingTemplate: 'office', maxSpeed: 5.1, capacity: 16,
       trafficPattern: 'morning', arrivalRatePerMin: 60, algorithm: 'DCS', zoneScheme: 'low_high'
     },
     mixed24: {
       nameKey: 'scenMixed', aboveFloors: 24, basementFloors: 5, floorHeight: 3.6,
-      elevatorCount: 5, emergencyElevatorCount: 1, emergencyNormalMode: 'separate', emergencyCallRatio: 5,
+      elevatorCount: 5, emergencyElevatorCount: 1, emergencyNormalMode: 'separate', emergencyCallRatio: 15,
       buildingTemplate: 'mixed', maxSpeed: 4.5, capacity: 14,
       trafficPattern: 'lunch', arrivalRatePerMin: 48, algorithm: 'LOOK', zoneScheme: 'odd_even'
     },
     hospital14: {
       nameKey: 'scenHosp', aboveFloors: 14, basementFloors: 3, floorHeight: 4.0,
-      elevatorCount: 4, emergencyElevatorCount: 2, emergencyNormalMode: 'separate', emergencyCallRatio: 15,
+      elevatorCount: 4, emergencyElevatorCount: 2, emergencyNormalMode: 'separate', emergencyCallRatio: 25,
       buildingTemplate: 'hospital', maxSpeed: 3.3, capacity: 16,
       trafficPattern: 'balanced', arrivalRatePerMin: 42, algorithm: 'NEAREST', zoneScheme: 'all'
     }
@@ -2344,7 +2353,7 @@
   let sim = new ElevatorSimulation({
     aboveFloors: 15, basementFloors: 3, floorHeight: 3.6,
     elevatorCount: 4, emergencyElevatorCount: 1, emergencyNormalMode: 'separate',
-    emergencyCallRatio: 0,
+    emergencyCallRatio: 15,
     emergencyActive: false, buildingTemplate: 'office',
     maxSpeed: 3.6, capacity: 12, trafficPattern: 'morning', arrivalRatePerMin: 36,
     algorithm: 'LOOK', aiPolicy: { ...DEFAULT_AI_POLICY }
@@ -2368,7 +2377,7 @@
 
   function serializeState() {
     return {
-      version: 3,
+      version: 4,
       lang: currentLang,
       theme: document.documentElement.classList.contains('light') ? 'light' : 'dark',
       config: {
@@ -2411,7 +2420,7 @@
     setVal('inp-elev-count', sim.config.elevatorCount);
     setVal('inp-em-count', sim.config.emergencyElevatorCount);
     setVal('sel-em-mode', sim.config.emergencyNormalMode);
-    setVal('inp-em-call-ratio', sim.config.emergencyCallRatio ?? 0);
+    setVal('inp-em-call-ratio', sim.config.emergencyCallRatio ?? 15);
     setVal('inp-speed', sim.config.maxSpeed);
     setVal('inp-cap', sim.config.capacity);
     setVal('inp-rate', sim.config.arrivalRatePerMin);
@@ -2426,7 +2435,7 @@
     sim.config.elevatorCount = clamp(Number(c.elevatorCount) || 4, 1, 8);
     sim.config.emergencyElevatorCount = clamp(Number(c.emergencyElevatorCount ?? 1), 0, 2);
     sim.config.emergencyNormalMode = ['separate', 'standby', 'assist'].includes(c.emergencyNormalMode) ? c.emergencyNormalMode : 'separate';
-    sim.config.emergencyCallRatio = clamp(Number(c.emergencyCallRatio ?? 0), 0, 25);
+    sim.config.emergencyCallRatio = clamp(Number(c.emergencyCallRatio ?? 15), 0, 50);
     sim.config.buildingTemplate = ['office', 'mixed', 'residential', 'hospital'].includes(c.buildingTemplate) ? c.buildingTemplate : 'office';
     sim.config.maxSpeed = clamp(Number(c.maxSpeed) || 3.6, 1.5, 6.0);
     sim.config.capacity = clamp(Number(c.capacity) || 12, 6, 20);

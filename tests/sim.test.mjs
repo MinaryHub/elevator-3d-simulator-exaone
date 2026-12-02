@@ -25,8 +25,9 @@ function loadSimulationExports() {
     ${script.slice(startIdx, endIdx)}
     module.exports = {
       FLOOR_USAGES, ALGO_IDS, DEFAULT_AI_POLICY,
+      SCHEDULE_SLOTS, getScheduleStateAt,
       buildDefaultFloorMeta, makeAllowedSetForPreset,
-      ElevatorSimulation, applyZoneSchemeToConfigs, runHeadlessBenchmark
+      ElevatorSimulation, applyZoneSchemeToConfigs, runHeadlessBenchmark, createScheduleSim
     };
   `;
 
@@ -331,6 +332,46 @@ test('Rooftop Lounge floor (RF) is enabled by default, generates lounge traffic,
   const noRoofSim = new simMod.ElevatorSimulation({ aboveFloors: 10, basementFloors: 2, includeRooftop: false }, 404);
   assert.equal(noRoofSim.totalFloors, 12);
   assert.equal(noRoofSim.formatFloor(noRoofSim.totalFloors - 1), '10F');
+});
+
+test('Auto-Schedule automatically applies morning/lunch/evening/weekend events and compiles 1-day & 1-week statistics', () => {
+  // 1. Verify time-of-day & weekend schedule transitions (Day 1 starts at 07:00 Mon)
+  const sMorning = simMod.getScheduleStateAt(0, 'office');           // D1 Mon 07:00
+  const sLunch = simMod.getScheduleStateAt(4.5 * 3600, 'office');    // D1 Mon 11:30
+  const sEvening = simMod.getScheduleStateAt(10.5 * 3600, 'office'); // D1 Mon 17:30
+  const sNight = simMod.getScheduleStateAt(16 * 3600, 'office');     // D1 Mon 23:00
+  const sSat = simMod.getScheduleStateAt(5 * 86400 + 3600, 'office');// D6 Sat 08:00
+  assert.equal(sMorning.slotKey, 'morning');
+  assert.equal(sMorning.pattern, 'morning');
+  assert.equal(sLunch.slotKey, 'lunch');
+  assert.equal(sLunch.pattern, 'lunch');
+  assert.equal(sEvening.slotKey, 'evening');
+  assert.equal(sEvening.pattern, 'evening');
+  assert.equal(sNight.slotKey, 'night');
+  assert.equal(sSat.isWeekend, true);
+  assert.ok(sSat.rateMult < sMorning.rateMult * 0.5, 'office weekend rate must be significantly lower than weekday rush');
+
+  // 2. Run a full 1-day (24h) auto-schedule simulation with stepFast
+  const baseSim = new simMod.ElevatorSimulation({
+    aboveFloors: 15, basementFloors: 3, includeRooftop: true,
+    elevatorCount: 4, emergencyElevatorCount: 1, arrivalRatePerMin: 24, algorithm: 'LOOK'
+  }, 42);
+  const t0 = Date.now();
+  const dayRunner = simMod.createScheduleSim(baseSim.config, 1, 202612);
+  while (!dayRunner.scheduleDone) dayRunner.stepFast(0.25);
+  const elapsedMs = Date.now() - t0;
+  const rep = dayRunner.getScheduleReport();
+
+  assert.equal(rep.days, 1);
+  assert.ok(rep.totalServed > 5000, `expected >5,000 served pax in 24h, got ${rep.totalServed}`);
+  assert.ok(rep.emServed > 100, `expected EM car to serve passengers over 24h, got ${rep.emServed}`);
+  assert.equal(rep.hours.length, 24);
+  assert.equal(rep.slots.length, 7);
+  const byKey = Object.fromEntries(rep.slots.map(s => [s.key, s]));
+  assert.ok(byKey.morning.served > 500 && byKey.lunch.served > 400 && byKey.evening.served > 500, 'morning, lunch, evening slots must all accumulate traffic');
+  assert.ok(rep.totalEnergyKwh > 1, '24h total energy should exceed 1 kWh');
+  assert.ok(rep.topFloors.length > 0, 'topFloors should be populated');
+  assert.ok(elapsedMs < 5000, `24h fast simulation should complete rapidly (took ${elapsedMs}ms)`);
 });
 
 function createMockRes() {

@@ -80,6 +80,9 @@
     html.light .btn-danger { color: #b91c1c; }
     .btn-danger[data-active="true"] { background: var(--danger); border-color: var(--danger); color: #ffffff; }
     .btn-sm { padding: 4px 8px; border-radius: 6px; font-size: 12px; }
+    .sched-period-btn[data-active="true"] { background: var(--primary); color: var(--primary-fg); border-color: var(--primary); }
+    .sched-row { display: grid; grid-template-columns: minmax(0, 1.65fr) 46px 46px 46px 46px; gap: 3px; align-items: center; padding: 3px 0; border-bottom: 1px dashed var(--border); font-size: 11px; }
+    .sched-row:last-child { border-bottom: 0; }
     .seg-group { display: inline-flex; border-radius: 8px; border: 1px solid var(--border); background: var(--content); overflow: hidden; }
     .seg-btn { border: 0; background: transparent; padding: 6px 8px; font-size: 12px; font-weight: 500; }
     .seg-btn:hover { background: var(--card); }
@@ -90,7 +93,7 @@
       background: var(--content);
     }
     .speed-custom input {
-      width: 40px; border: 0; outline: none; background: transparent;
+      width: 46px; border: 0; outline: none; background: transparent;
       text-align: right; font-size: 12px; font-weight: 600; color: inherit;
       padding: 4px 0; -moz-appearance: textfield;
     }
@@ -247,15 +250,15 @@
         <button id="btn-emergency" class="btn btn-danger" data-active="false">Emergency Mode</button>
         <button id="btn-play" class="btn btn-primary">Pause</button>
         <div class="seg-group" aria-label="Simulation speed">
-          <button data-speed="0.5" class="seg-btn speed-btn">0.5x</button>
           <button data-speed="1" class="seg-btn speed-btn" data-active="true">1x</button>
           <button data-speed="4" class="seg-btn speed-btn">4x</button>
           <button data-speed="10" class="seg-btn speed-btn">10x</button>
-          <button data-speed="25" class="seg-btn speed-btn">25x</button>
           <button data-speed="50" class="seg-btn speed-btn">50x</button>
           <button data-speed="100" class="seg-btn speed-btn">100x</button>
-          <label class="speed-custom" title="0.5x – 100x">
-            <input id="inp-sim-speed" class="mono" type="number" min="0.5" max="100" step="0.5" value="1" aria-label="Custom speed multiplier" />
+          <button data-speed="500" class="seg-btn speed-btn">500x</button>
+          <button data-speed="1000" class="seg-btn speed-btn">1000x</button>
+          <label class="speed-custom" title="0.5x – 2000x">
+            <input id="inp-sim-speed" class="mono" type="number" min="0.5" max="2000" step="0.5" value="1" aria-label="Custom speed multiplier" />
             <span class="muted xs">x</span>
           </label>
         </div>
@@ -281,6 +284,7 @@
               <div id="badge-building" class="hud-pill mono">Above 15F (54.0m) · Basement B3 (-10.8m)</div>
               <div id="badge-algo" class="hud-pill">Algorithm: LOOK</div>
               <div id="badge-pop" class="hud-pill mono">Occupants: 0</div>
+              <div id="badge-schedule" class="hidden hud-pill mono" style="border-color:rgba(16,185,129,0.55);color:#34d399;font-weight:600;">AUTO 1D · D1 07:00</div>
               <div id="badge-emergency" class="hidden hud-pill hud-pill-alert">EMERGENCY RESCUE ACTIVE</div>
             </div>
 
@@ -474,6 +478,60 @@
               <div>
                 <div class="row-between"><span id="t-lbl-rate">Arrival Rate</span><span id="val-rate" class="mono">36 pax/min</span></div>
                 <input id="inp-rate" type="range" min="6" max="90" step="6" value="36" />
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <div class="sec-head">
+              <h2 id="t-sec-sched" class="sec-title">Auto-Schedule Period Simulation</h2>
+              <span id="sched-live-pill" class="xs muted mono">Manual</span>
+            </div>
+            <div class="subcard pad-md stack-sm xs">
+              <div id="t-sched-desc" class="muted" style="line-height:1.4;">
+                Automatically cycles Morning Rush (07:00), Lunch Peak (11:30), Evening Rush (17:30), Night &amp; Weekends to collect full-period statistics.
+              </div>
+              <div class="grid-3">
+                <button data-period="1" class="btn btn-sm sched-period-btn" data-active="true" id="t-period-1d">1 Day (24h)</button>
+                <button data-period="7" class="btn btn-sm sched-period-btn" id="t-period-7d">1 Week (7d)</button>
+                <button data-period="30" class="btn btn-sm sched-period-btn" id="t-period-30d">1 Month (30d)</button>
+              </div>
+              <div style="display:flex;gap:6px;">
+                <button id="btn-sched-live" class="btn btn-sm" style="flex:1;">Start Live 3D Schedule</button>
+                <button id="btn-sched-fast" class="btn btn-primary btn-sm" style="flex:1;">Fast-Run Stats Report</button>
+              </div>
+              <div id="sched-progress-wrap" class="hidden stack-xs">
+                <div class="row-between mono">
+                  <span id="sched-progress-text" class="muted">Simulating...</span>
+                  <button id="btn-sched-cancel" class="link-btn muted">Cancel</button>
+                </div>
+                <div class="progress-track" style="height:6px;"><div id="sched-progress-bar" class="progress-fill" style="width:0%;background:#10b981;"></div></div>
+              </div>
+              <div id="sched-report-wrap" class="hidden stack-sm" style="border-top:1px solid var(--border);padding-top:9px;">
+                <div class="row-between">
+                  <span id="sched-report-title" style="font-weight:650;">Period Statistics Report</span>
+                  <button id="btn-close-sched-report" class="link-btn muted">Close</button>
+                </div>
+                <div id="sched-kpi-grid" class="grid-3 mono" style="text-align:center;"></div>
+                <div class="card" style="padding:8px;">
+                  <div class="row-between" style="margin-bottom:5px;">
+                    <span id="t-sched-hourly" style="font-weight:600;">24h Hourly Demand &amp; Avg Wait</span>
+                    <span id="t-sched-hourly-leg" class="muted">Bars: Pax · Line: Wait(s)</span>
+                  </div>
+                  <div style="position:relative;width:100%;height:112px;"><canvas id="sched-hourly-canvas" style="width:100%;height:100%;display:block;"></canvas></div>
+                </div>
+                <div class="card stack-xs" style="padding:8px;">
+                  <div id="t-sched-slots" style="font-weight:600;">By Time-of-Day Event</div>
+                  <div id="sched-slot-table" class="mono stack-xs"></div>
+                </div>
+                <div id="sched-days-card" class="hidden card stack-xs" style="padding:8px;">
+                  <div id="t-sched-days" style="font-weight:600;">Daily Breakdown</div>
+                  <div id="sched-day-table" class="mono stack-xs scroll-thin" style="max-height:155px;overflow-y:auto;padding-right:3px;"></div>
+                </div>
+                <div class="card stack-xs" style="padding:8px;">
+                  <div id="t-sched-floors" style="font-weight:600;">Top Bottleneck Floors (Avg Wait)</div>
+                  <div id="sched-floor-table" class="mono stack-xs"></div>
+                </div>
               </div>
             </div>
           </div>
@@ -705,6 +763,36 @@
       trL1: 'Lunch Peak', trL2: 'Cafeteria + Rooftop + Lobby',
       trB1: 'Balanced', trB2: 'Population-Weighted',
       lblRate: 'Arrival Rate', valRate: n => `${n} pax/min`,
+      secSched: 'Auto-Schedule Period Simulation',
+      schedDesc: 'Auto-applies Morning Rush (07:00), Lunch Peak (11:30), Evening Rush (17:30), Night & Weekends to collect full-period statistics.',
+      period1d: '1 Day (24h)', period7d: '1 Week (7d)', period30d: '1 Month (30d)',
+      schedLiveStart: 'Start Live 3D Schedule', schedLiveStop: 'Stop Live Schedule',
+      schedFastBtn: 'Fast-Run Stats Report', schedCancel: 'Cancel',
+      schedManual: 'Manual', schedLiveBadge: (d, dayNum, dowStr, hhmm, slotName) => `AUTO ${d}D · D${dayNum}(${dowStr}) ${hhmm} · ${slotName}`,
+      schedProg: (day, tot, pct) => `Simulating Day ${day}/${tot} (${pct}%)`,
+      schedRepTitle: (d, algo) => `${d === 1 ? '1-Day (24h)' : d === 7 ? '1-Week (7d)' : '1-Month (30d)'} Statistics Report · ${algo}`,
+      schedHourly: '24h Hourly Demand & Avg Wait', schedHourlyLeg: 'Bars: Pax · Line: Wait(s)',
+      schedSlotsTitle: 'By Time-of-Day Event (Auto Applied)', schedDaysTitle: 'Daily Breakdown (Weekday vs Weekend)',
+      schedFloorsTitle: 'Top Bottleneck Floors (Avg Wait)',
+      schedCols: ['Event', 'Pax', 'AvgW', 'MaxW', 'kWh'],
+      schedDayCols: ['Day', 'Pax', 'AvgW', 'MaxW', 'kWh'],
+      schedKpis: { served: 'Total Served', avgWait: 'Avg Wait', maxWait: 'Max Wait', avgRide: 'Avg Ride', energy: 'Total Energy', emServed: 'EM Car Served' },
+      schedDow: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+      schedSlotNames: {
+        morning: 'Morning Rush (07:00–09:30)',
+        work_am: 'Morning Work (09:30–11:30)',
+        lunch: 'Lunch Peak (11:30–13:30)',
+        work_pm: 'Afternoon Work (13:30–17:30)',
+        evening: 'Evening Rush (17:30–19:30)',
+        overtime: 'Overtime (19:30–22:00)',
+        night: 'Late Night (22:00–07:00)'
+      },
+      schedSlotShort: {
+        morning: 'Morning Rush', work_am: 'AM Work', lunch: 'Lunch Peak',
+        work_pm: 'PM Work', evening: 'Evening Rush', overtime: 'Overtime', night: 'Night'
+      },
+      logSchedEvent: (d, dow, hhmm, name, mult) => `[Schedule D${d}(${dow}) ${hhmm}] ${name} (${mult.toFixed(2)}x rate)`,
+      logSchedDone: (days, served, avgW) => `Schedule complete (${days}d): ${served.toLocaleString()} pax served, avg wait ${avgW.toFixed(1)}s`,
       secAlgo: 'Dispatch Algorithm', benchBtn: 'Benchmark All 6',
       benchTitle: '3-Min Seeded Benchmark Comparison', close: 'Close',
       activeTag: 'ACTIVE', emTag: 'EMERGENCY',
@@ -832,6 +920,36 @@
       trL1: '점심 피크', trL2: '식당층·옥상휴게·로비 집중',
       trB1: '균등 분산', trB2: '상주인원 비례 이동',
       lblRate: '승객 발생 빈도', valRate: n => `분당 ${n}명`,
+      secSched: '기간별 자동 스케줄 · 통계 분석',
+      schedDesc: '출근(07:00)·점심(11:30)·퇴근(17:30)·야간·주말 이벤트를 자동 전환하며 하루/일주일/한달 누적 통계를 집계합니다.',
+      period1d: '1일 (24h)', period7d: '1주일 (7일)', period30d: '1개월 (30일)',
+      schedLiveStart: '실시간 3D 스케줄 시작', schedLiveStop: '자동 스케줄 중지',
+      schedFastBtn: '고속 통계 리포트', schedCancel: '취소',
+      schedManual: '수동 모드', schedLiveBadge: (d, dayNum, dowStr, hhmm, slotName) => `자동 ${d}일 · ${dayNum}일차(${dowStr}) ${hhmm} · ${slotName}`,
+      schedProg: (day, tot, pct) => `시뮬레이션 중: ${day}/${tot}일차 (${pct}%)`,
+      schedRepTitle: (d, algo) => `${d === 1 ? '1일 (24시간)' : d === 7 ? '1주일 (7일)' : '1개월 (30일)'} 통계 리포트 · ${algo}`,
+      schedHourly: '24시간 수송량 · 평균 대기', schedHourlyLeg: '막대: 수송 · 선: 대기(s)',
+      schedSlotsTitle: '시간대별 이벤트 자동적용 통계', schedDaysTitle: '일별 요약 (평일 · 주말 구분)',
+      schedFloorsTitle: '혼잡 상위 층 (평균 대기시간 기준)',
+      schedCols: ['이벤트', '수송', '평균', '최대', 'kWh'],
+      schedDayCols: ['일차(요일)', '수송', '평균', '최대', 'kWh'],
+      schedKpis: { served: '총 수송 인원', avgWait: '평균 대기', maxWait: '최대 대기', avgRide: '평균 탑승', energy: '총 전력량', emServed: '비상용 수송' },
+      schedDow: ['월', '화', '수', '목', '금', '토', '일'],
+      schedSlotNames: {
+        morning: '출근 07:00~09:30',
+        work_am: '오전 09:30~11:30',
+        lunch: '점심 11:30~13:30',
+        work_pm: '오후 13:30~17:30',
+        evening: '퇴근 17:30~19:30',
+        overtime: '야근 19:30~22:00',
+        night: '심야 22:00~07:00'
+      },
+      schedSlotShort: {
+        morning: '출근 러시', work_am: '오전 업무', lunch: '점심 피크',
+        work_pm: '오후 업무', evening: '퇴근 러시', overtime: '저녁·야근', night: '심야'
+      },
+      logSchedEvent: (d, dow, hhmm, name, mult) => `[스케줄 ${d}일차(${dow}) ${hhmm}] ${name} (도착률 ${mult.toFixed(2)}x)`,
+      logSchedDone: (days, served, avgW) => `${days}일 스케줄 시뮬레이션 완료: 총 ${served.toLocaleString()}명 수송 · 평균대기 ${avgW.toFixed(1)}s`,
       secAlgo: '엘리베이터 배차 알고리즘', benchBtn: '6종 동일조건 벤치마크',
       benchTitle: '동일 승객 시드 3분 시뮬레이션 비교', close: '닫기',
       activeTag: '활성', emTag: '비상용',
@@ -943,6 +1061,55 @@
     doorDwellScale: 0.88, idleParkingRatios: [0.0, 0.35, 0.7], rebalanceIdle: true
   };
 
+  const SCHEDULE_START_HOUR = 7; // Start Day 1 at 07:00 (Morning Rush)
+  const SCHEDULE_START_SEC = SCHEDULE_START_HOUR * 3600;
+  const SCHEDULE_SLOTS = [
+    { key: 'morning',  startH: 7.0,  endH: 9.5,  pattern: 'morning',  rateMult: 0.68, color: '#10b981' },
+    { key: 'work_am',  startH: 9.5,  endH: 11.5, pattern: 'balanced', rateMult: 0.24, color: '#3b82f6' },
+    { key: 'lunch',    startH: 11.5, endH: 13.5, pattern: 'lunch',    rateMult: 0.62, color: '#f97316' },
+    { key: 'work_pm',  startH: 13.5, endH: 17.5, pattern: 'balanced', rateMult: 0.26, color: '#6366f1' },
+    { key: 'evening',  startH: 17.5, endH: 19.5, pattern: 'evening',  rateMult: 0.72, color: '#0ea5e9' },
+    { key: 'overtime', startH: 19.5, endH: 22.0, pattern: 'evening',  rateMult: 0.18, color: '#8b5cf6' },
+    { key: 'night',    startH: 22.0, endH: 31.0, pattern: 'balanced', rateMult: 0.04, color: '#64748b' }
+  ];
+
+  function getScheduleStateAt(simTimeSec, buildingTemplate = 'office') {
+    const tSec = Math.max(0, simTimeSec);
+    const dayIdx = Math.floor(tSec / 86400);
+    const dow = dayIdx % 7; // 0=Mon..4=Fri, 5=Sat, 6=Sun
+    const isWeekend = dow >= 5;
+    const absSec = SCHEDULE_START_SEC + tSec;
+    const secInDay = absSec % 86400;
+    const hourFloat = secInDay / 3600;
+    const hour = Math.floor(hourFloat);
+    const minute = Math.floor((secInDay % 3600) / 60);
+
+    let slot = SCHEDULE_SLOTS[SCHEDULE_SLOTS.length - 1];
+    for (const s of SCHEDULE_SLOTS) {
+      if (s.endH <= 24) {
+        if (hourFloat >= s.startH && hourFloat < s.endH) { slot = s; break; }
+      } else {
+        if (hourFloat >= s.startH || hourFloat < (s.endH - 24)) { slot = s; break; }
+      }
+    }
+
+    let pattern = slot.pattern;
+    let rateMult = slot.rateMult;
+    if (isWeekend) {
+      const isResidentialLike = buildingTemplate === 'residential' || buildingTemplate === 'hospital';
+      rateMult *= isResidentialLike ? 0.78 : 0.30;
+      if (!isResidentialLike && (slot.key === 'morning' || slot.key === 'evening' || slot.key === 'overtime')) {
+        pattern = 'balanced';
+      }
+    }
+    return {
+      dayIdx, dayNum: dayIdx + 1, dow, isWeekend,
+      hour, minute, hourFloat,
+      slotKey: slot.key, slotColor: slot.color,
+      pattern, rateMult
+    };
+  }
+
   function buildDefaultFloorMeta(aboveFloors, basementFloors, template = 'office', existingByRel = null, includeRooftop = true) {
     const roofN = includeRooftop ? 1 : 0;
     const total = aboveFloors + basementFloors + roofN;
@@ -1014,6 +1181,7 @@
         emergencyActive: false, buildingTemplate: 'office',
         maxSpeed: 3.6, accel: 1.4, capacity: 12,
         trafficPattern: 'morning', arrivalRatePerMin: 36,
+        scheduleEnabled: false, scheduleDays: 1,
         algorithm: 'LOOK', aiPolicy: { ...DEFAULT_AI_POLICY },
         floorMeta: null, carConfigs: null,
         ...config
@@ -1087,6 +1255,12 @@
       this.floorWaitSum = new Array(this.totalFloors).fill(0);
       this.floorWaitCount = new Array(this.totalFloors).fill(0);
       this.totalEnergyWh = 0; this.totalTravelMeters = 0; this.logs = [];
+      this.scheduleDone = false;
+      this.lastScheduleSlotKey = null;
+      this.lastScheduleDayIdx = -1;
+      this._cachedSchedMin = -1;
+      this.currentSchedule = getScheduleStateAt(0, this.config.buildingTemplate);
+      this.scheduleStats = this.createEmptyScheduleStats();
       this.elevators = [];
 
       const cfgs = this.config.carConfigs;
@@ -1103,7 +1277,7 @@
           allowedFloors: cc.allowedFloors, preset: cc.preset,
           levelPos: initLvl, velocity: 0, dir: 0,
           state: 'IDLE', doorOpen: 0, stateTimer: 0, targetLevel: null,
-          passengers: [], assignedCalls: new Set(), stops: new Set(),
+          passengers: [], assignedCalls: new Set(), stops: new Set(), stopsDirty: true,
           energyWh: 0, travelMeters: 0, servedCount: 0, aiDispatched: false, idleTimer: 0
         });
       }
@@ -1145,15 +1319,49 @@
       return unserved;
     }
 
-    recordCompletion(totalWait, totalRide, transfers = 0) {
+    createEmptyScheduleStats() {
+      const slots = {};
+      for (const s of SCHEDULE_SLOTS) slots[s.key] = { key: s.key, color: s.color, served: 0, waitSum: 0, maxWait: 0, rideSum: 0, energyWh: 0 };
+      const hours = Array.from({ length: 24 }, (_, h) => ({ hour: h, served: 0, waitSum: 0, maxWait: 0, energyWh: 0 }));
+      return { slots, hours, days: [], emServed: 0 };
+    }
+
+    ensureScheduleDay(dayIdx, dow, isWeekend) {
+      while (this.scheduleStats.days.length <= dayIdx) {
+        const idx = this.scheduleStats.days.length;
+        const d = idx % 7;
+        this.scheduleStats.days.push({
+          dayIdx: idx, dayNum: idx + 1, dow: d, isWeekend: d >= 5,
+          served: 0, waitSum: 0, maxWait: 0, rideSum: 0, energyWh: 0
+        });
+      }
+      return this.scheduleStats.days[dayIdx];
+    }
+
+    recordCompletion(totalWait, totalRide, transfers = 0, servedByEm = false) {
       const w = Math.max(0, totalWait), r = Math.max(0, totalRide);
       this.completedCount++;
       this.completedWaitSum += w;
       this.completedRideSum += r;
       if (w > this.completedMaxWait) this.completedMaxWait = w;
       this.transferCount += transfers;
-      this.recentCompleted.push({ t: this.time, wait: w, ride: r });
-      this.pruneRecentCompleted();
+      if (servedByEm) this.scheduleStats.emServed++;
+      if (this.config.scheduleEnabled) {
+        const sc = this.currentSchedule || getScheduleStateAt(this.time, this.config.buildingTemplate);
+        const sb = this.scheduleStats.slots[sc.slotKey];
+        if (sb) { sb.served++; sb.waitSum += w; sb.rideSum += r; if (w > sb.maxWait) sb.maxWait = w; }
+        const hb = this.scheduleStats.hours[sc.hour];
+        if (hb) { hb.served++; hb.waitSum += w; if (w > hb.maxWait) hb.maxWait = w; }
+        const db = this.ensureScheduleDay(sc.dayIdx, sc.dow, sc.isWeekend);
+        db.served++; db.waitSum += w; db.rideSum += r; if (w > db.maxWait) db.maxWait = w;
+      }
+      if (!this.headless) {
+        this.recentCompleted.push({ t: this.time, wait: w, ride: r });
+        this.pruneRecentCompleted();
+      } else {
+        this.recentCompleted.push({ t: this.time, wait: w, ride: r });
+        if (this.recentCompleted.length > 650) this.pruneRecentCompleted();
+      }
     }
 
     pruneRecentCompleted() {
@@ -1207,6 +1415,7 @@
 
     setEmergencyMode(active) {
       this.config.emergencyActive = active;
+      for (const c of this.elevators) c.stopsDirty = true;
       if (active) {
         this.emergencyStartTime = this.time;
         this.emergencyDoneTime = null;
@@ -1402,6 +1611,7 @@
         p.assignedCar = bestCar.id;
         bestCar.assignedCalls.add(p.id);
         bestCar.stops.add(p.from);
+        bestCar.stopsDirty = true;
         bestCar.aiDispatched = (algo === 'EXAONE_AI');
       } else if (!this.config.emergencyActive) {
         this.addLog(cType === 'emergency_hall' ? T().logEmBtnDisabled : T().logNoService(this.formatFloor(p.from), this.formatFloor(p.to)));
@@ -1498,15 +1708,20 @@
     }
 
     rebalanceWaitingCalls() {
+      if (this.waiting.length === 0) return;
       const algo = this.config.algorithm;
+      let hasNonFullCar = false;
+      for (const c of this.elevators) {
+        if (c.passengers.length < this.config.capacity) { hasNonFullCar = true; break; }
+      }
       for (const p of this.waiting) {
         const cType = p.callType || 'passenger';
         const curCar = this.elevators[p.assignedCar];
         const age = this.time - p.spawnTime;
         const invalid = !curCar || !this.carCanServe(curCar, p.from, cType) || !this.carCanServe(curCar, p.to, cType);
-        const assignedToFullCar = !!curCar && curCar.passengers.length >= this.config.capacity;
+        const assignedToFullCar = hasNonFullCar && !!curCar && curCar.passengers.length >= this.config.capacity;
         if (invalid || assignedToFullCar || (algo === 'EXAONE_AI' && age > 22 && Math.abs(curCar.levelPos - p.from) > 4)) {
-          if (curCar) curCar.assignedCalls.delete(p.id);
+          if (curCar) { curCar.assignedCalls.delete(p.id); curCar.stopsDirty = true; }
           p.assignedCar = null;
           this.assignCall(p);
         }
@@ -1516,7 +1731,9 @@
     chooseNextTarget(car) {
       // Fire Recall for regular passenger cars during Emergency Mode
       if (this.config.emergencyActive && !car.isEmergency) {
-        car.stops = new Set([this.groundIdx]);
+        car.stops.clear();
+        car.stops.add(this.groundIdx);
+        car.stopsDirty = true;
         if (Math.abs(car.levelPos - this.groundIdx) > 0.05) {
           car.dir = this.groundIdx > car.levelPos ? 1 : -1;
           return this.groundIdx;
@@ -1528,7 +1745,8 @@
       // Emergency car in Standby mode returns to 1F when idle (and never picks up hall calls)
       const isStandbyEm = !this.config.emergencyActive && car.isEmergency && this.config.emergencyNormalMode === 'standby';
       if (isStandbyEm && car.passengers.length === 0) {
-        car.stops = new Set();
+        car.stops.clear();
+        car.stopsDirty = true;
         if (Math.abs(car.levelPos - this.groundIdx) > 0.15) {
           car.dir = this.groundIdx > car.levelPos ? 1 : -1;
           return this.groundIdx;
@@ -1537,19 +1755,25 @@
       }
 
       const algo = this.config.algorithm;
-      const stopSet = new Set();
-      for (const p of car.passengers) stopSet.add(p.to);
-      // Never target hall-call pickup floors when the car is already full or cannot board
-      const canBoardMore = !isStandbyEm && car.passengers.length < this.config.capacity;
-      if (canBoardMore) {
-        for (const p of this.waiting) {
-          const cType = p.callType || 'passenger';
-          if (p.assignedCar === car.id && this.carCanServe(car, p.from, cType) && this.carCanServe(car, p.to, cType)) {
-            stopSet.add(p.from);
+      const stopSet = car.stops;
+      if (car.stopsDirty) {
+        stopSet.clear();
+        for (let i = 0; i < car.passengers.length; i++) stopSet.add(car.passengers[i].to);
+        // Never target hall-call pickup floors when the car is already full or cannot board
+        const canBoardMore = !isStandbyEm && car.passengers.length < this.config.capacity;
+        if (canBoardMore && car.assignedCalls.size > 0) {
+          for (let i = 0; i < this.waiting.length; i++) {
+            const p = this.waiting[i];
+            if (p.assignedCar === car.id) {
+              const cType = p.callType || 'passenger';
+              if (this.carCanServe(car, p.from, cType) && this.carCanServe(car, p.to, cType)) {
+                stopSet.add(p.from);
+              }
+            }
           }
         }
+        car.stopsDirty = false;
       }
-      car.stops = stopSet;
 
       if (stopSet.size === 0) {
         const allowIdlePark = !this.config.emergencyActive && !(car.isEmergency && this.config.emergencyNormalMode !== 'assist');
@@ -1559,10 +1783,13 @@
           let parkLvl = ratio < 0
             ? clamp(Math.round(this.groundIdx + ratio * this.config.basementFloors), 0, this.groundIdx)
             : clamp(Math.round(this.groundIdx + ratio * (this.config.aboveFloors - 1)), 0, this.totalFloors - 1);
-          // Clamp parking floor to a floor this car is actually allowed to serve
           if (!this.carCanServe(car, parkLvl)) {
-            const allowed = Array.from(car.allowedFloors);
-            if (allowed.length > 0) parkLvl = allowed.reduce((a, b) => Math.abs(b - parkLvl) < Math.abs(a - parkLvl) ? b : a);
+            let bestA = -1, bestD = Infinity;
+            for (const a of car.allowedFloors) {
+              const d = Math.abs(a - parkLvl);
+              if (d < bestD) { bestD = d; bestA = a; }
+            }
+            if (bestA >= 0) parkLvl = bestA;
           }
           if (this.carCanServe(car, parkLvl) && Math.abs(car.levelPos - parkLvl) > 0.25) {
             car.dir = parkLvl > car.levelPos ? 1 : -1; return parkLvl;
@@ -1571,37 +1798,46 @@
         car.dir = 0; return null;
       }
 
-      const stops = Array.from(stopSet).sort((a, b) => a - b);
+      // Single zero-allocation pass over stopSet to find nearest above, below, and overall stops
       const pos = car.levelPos;
-      const aboveStops = stops.filter(s => s >= pos - 0.05);
-      const belowStops = stops.filter(s => s <= pos + 0.05);
+      let minAbove = Infinity, maxBelow = -Infinity, minStop = Infinity, maxStop = -Infinity;
+      let nearest = -1, nearestDist = Infinity;
+      for (const s of stopSet) {
+        if (s < minStop) minStop = s;
+        if (s > maxStop) maxStop = s;
+        if (s >= pos - 0.05 && s < minAbove) minAbove = s;
+        if (s <= pos + 0.05 && s > maxBelow) maxBelow = s;
+        const d = Math.abs(s - pos);
+        if (d < nearestDist) { nearestDist = d; nearest = s; }
+      }
 
       if (algo === 'SCAN' && !this.config.emergencyActive) {
-        const allowedArr = Array.from(car.allowedFloors);
-        const topAllowed = allowedArr.length ? Math.max(...allowedArr) : this.totalFloors - 1;
-        const botAllowed = allowedArr.length ? Math.min(...allowedArr) : 0;
+        let topAllowed = -1, botAllowed = Infinity;
+        for (const a of car.allowedFloors) {
+          if (a > topAllowed) topAllowed = a;
+          if (a < botAllowed) botAllowed = a;
+        }
+        if (topAllowed < 0) { topAllowed = this.totalFloors - 1; botAllowed = 0; }
         if (car.dir >= 0) {
-          if (aboveStops.length > 0) { car.dir = 1; return aboveStops[0]; }
+          if (minAbove !== Infinity) { car.dir = 1; return minAbove; }
           if (pos < topAllowed - 0.05 && car.dir === 1) return topAllowed;
-          car.dir = -1; return belowStops.length > 0 ? belowStops[belowStops.length - 1] : stops[0];
+          car.dir = -1; return maxBelow !== -Infinity ? maxBelow : minStop;
         } else {
-          if (belowStops.length > 0) { car.dir = -1; return belowStops[belowStops.length - 1]; }
+          if (maxBelow !== -Infinity) { car.dir = -1; return maxBelow; }
           if (pos > botAllowed + 0.05) return botAllowed;
-          car.dir = 1; return aboveStops.length > 0 ? aboveStops[0] : stops[stops.length - 1];
+          car.dir = 1; return minAbove !== Infinity ? minAbove : maxStop;
         }
       }
 
       if (car.dir > 0) {
-        if (aboveStops.length > 0) return aboveStops[0];
-        car.dir = -1; return belowStops[belowStops.length - 1];
+        if (minAbove !== Infinity) return minAbove;
+        car.dir = -1; return maxBelow;
       } else if (car.dir < 0) {
-        if (belowStops.length > 0) return belowStops[belowStops.length - 1];
-        car.dir = 1; return aboveStops[0];
+        if (maxBelow !== -Infinity) return maxBelow;
+        car.dir = 1; return minAbove;
       } else {
-        let best = stops[0], bestD = Infinity;
-        for (const s of stops) { const d = Math.abs(s - pos); if (d < bestD) { bestD = d; best = s; } }
-        car.dir = best > pos ? 1 : best < pos ? -1 : 0;
-        return best;
+        car.dir = nearest > pos ? 1 : nearest < pos ? -1 : 0;
+        return nearest;
       }
     }
 
@@ -1627,7 +1863,7 @@
               }
             });
           } else {
-            this.recordCompletion((p.priorWait || 0) + legWait, (p.priorRide || 0) + legRide, p.transfers || 0);
+            this.recordCompletion((p.priorWait || 0) + legWait, (p.priorRide || 0) + legRide, p.transfers || 0, car.isEmergency);
             if (this.config.emergencyActive) this.emergencyEvacuatedCount++;
           }
           exited++;
@@ -1652,7 +1888,7 @@
           this.recordFloorBoardWait(p.from, this.time - p.spawnTime);
           if (p.assignedCar !== null && p.assignedCar !== car.id) {
             const oldCar = this.elevators[p.assignedCar];
-            if (oldCar) oldCar.assignedCalls.delete(p.id);
+            if (oldCar) { oldCar.assignedCalls.delete(p.id); oldCar.stopsDirty = true; }
           }
           p.assignedCar = car.id; car.assignedCalls.delete(p.id);
           car.passengers.push(p); car.stops.add(p.to); boarded++;
@@ -1676,6 +1912,7 @@
         this.addLog(T().logStop(car.name, this.formatFloor(floorLvl), exited, boarded, car.passengers.length, this.config.capacity));
       }
       if (car.dir === 0 && car.passengers.length > 0) car.dir = car.passengers[0].to > floorLvl ? 1 : -1;
+      car.stopsDirty = true;
       const dwellScale = this.config.algorithm === 'EXAONE_AI' ? (this.config.aiPolicy.doorDwellScale || 0.9) : 1.0;
       return Math.max(0.8, (1.1 + (exited + boarded) * 0.35) * dwellScale);
     }
@@ -1697,10 +1934,37 @@
     }
 
     step(dt) {
+      if (this.config.scheduleEnabled && this.scheduleDone) return;
+      const prevEnergyWh = this.totalEnergyWh;
+      let effRatePerMin = this.config.arrivalRatePerMin;
+      let activeSched = null;
+      if (this.config.scheduleEnabled) {
+        const curMin = Math.floor(this.time / 60);
+        if (this._cachedSchedMin !== curMin || !this.currentSchedule) {
+          this._cachedSchedMin = curMin;
+          this.currentSchedule = getScheduleStateAt(this.time, this.config.buildingTemplate);
+        }
+        activeSched = this.currentSchedule;
+        this.config.trafficPattern = activeSched.pattern;
+        effRatePerMin = this.config.arrivalRatePerMin * activeSched.rateMult;
+        if (activeSched.slotKey !== this.lastScheduleSlotKey || activeSched.dayIdx !== this.lastScheduleDayIdx) {
+          this.lastScheduleSlotKey = activeSched.slotKey;
+          this.lastScheduleDayIdx = activeSched.dayIdx;
+          this.ensureScheduleDay(activeSched.dayIdx, activeSched.dow, activeSched.isWeekend);
+          if (!this.headless) {
+            const hhmm = `${String(activeSched.hour).padStart(2, '0')}:${String(activeSched.minute).padStart(2, '0')}`;
+            const t = T();
+            const dowStr = t.schedDow[activeSched.dow] || '';
+            const slotName = t.schedSlotShort[activeSched.slotKey] || activeSched.slotKey;
+            this.addLog(t.logSchedEvent(activeSched.dayNum, dowStr, hhmm, slotName, activeSched.rateMult));
+          }
+        }
+      }
+
       this.time += dt;
       // Pause normal spawning during emergency evacuation
       if (!this.config.emergencyActive) {
-        this.spawnAccum += dt * (this.config.arrivalRatePerMin / 60);
+        this.spawnAccum += dt * (effRatePerMin / 60);
         while (this.spawnAccum >= 1) {
           this.spawnAccum -= 1;
           const { from, to } = this.sampleOriginDest();
@@ -1751,7 +2015,7 @@
             }
           }
         } else if (car.state === 'MOVING') {
-          const next = this.chooseNextTarget(car);
+          const next = (car.stopsDirty || car.targetLevel === null) ? this.chooseNextTarget(car) : car.targetLevel;
           if (next === null) { car.velocity = 0; car.state = 'IDLE'; continue; }
           car.targetLevel = next;
           const diff = car.targetLevel - car.levelPos, dist = Math.abs(diff), sign = diff >= 0 ? 1 : -1;
@@ -1796,7 +2060,7 @@
                 p.boardTime = this.time;
                 this.recordFloorBoardWait(p.from, this.time - p.spawnTime);
                 car.assignedCalls.delete(p.id);
-                car.passengers.push(p); car.stops.add(p.to); this.waiting.splice(i, 1);
+                car.passengers.push(p); car.stops.add(p.to); car.stopsDirty = true; this.waiting.splice(i, 1);
               }
             }
           }
@@ -1815,6 +2079,108 @@
           if (this.recentExits[i].age > 1.8) this.recentExits.splice(i, 1);
         }
       }
+      if (activeSched) {
+        const dWh = this.totalEnergyWh - prevEnergyWh;
+        if (dWh > 0) {
+          const sb = this.scheduleStats.slots[activeSched.slotKey];
+          if (sb) sb.energyWh += dWh;
+          const hb = this.scheduleStats.hours[activeSched.hour];
+          if (hb) hb.energyWh += dWh;
+          const db = this.ensureScheduleDay(activeSched.dayIdx, activeSched.dow, activeSched.isWeekend);
+          db.energyWh += dWh;
+        }
+        const targetSec = Math.max(1, Number(this.config.scheduleDays) || 1) * 86400;
+        if (this.time >= targetSec) this.scheduleDone = true;
+      }
+    }
+
+    stepFast(dt = 0.25) {
+      if (this.config.scheduleEnabled && this.scheduleDone) return;
+      // O(1) idle time-skip during quiet periods when all cars are idle and no one is waiting
+      if (!this.config.emergencyActive && this.waiting.length === 0) {
+        let allIdle = true;
+        for (const c of this.elevators) {
+          if (c.state !== 'IDLE' || c.passengers.length > 0 || c.stops.size > 0) { allIdle = false; break; }
+        }
+        if (allIdle) {
+          const sc = this.config.scheduleEnabled ? getScheduleStateAt(this.time, this.config.buildingTemplate) : null;
+          const ratePerSec = (this.config.arrivalRatePerMin * (sc ? sc.rateMult : 1)) / 60;
+          const secToSpawn = ratePerSec > 0 ? Math.max(dt, (1 - this.spawnAccum) / ratePerSec) : 30;
+          const secToHalfHour = 1800 - ((SCHEDULE_START_SEC + this.time) % 1800);
+          const targetRem = this.config.scheduleEnabled ? Math.max(dt, (this.config.scheduleDays * 86400) - this.time) : 30;
+          const jump = Math.min(secToSpawn, secToHalfHour, targetRem, 25);
+          if (jump > dt * 1.5) {
+            this.time += jump;
+            this.spawnAccum += jump * ratePerSec;
+            if (this.config.scheduleEnabled) {
+              const targetSec = Math.max(1, Number(this.config.scheduleDays) || 1) * 86400;
+              if (this.time >= targetSec) this.scheduleDone = true;
+            }
+            return;
+          }
+        }
+      }
+      this.step(dt);
+    }
+
+    getScheduleReport() {
+      const m = this.getMetrics();
+      const slots = SCHEDULE_SLOTS.map(s => {
+        const b = this.scheduleStats.slots[s.key];
+        return {
+          key: s.key, color: s.color,
+          served: b.served,
+          avgWait: b.served > 0 ? b.waitSum / b.served : 0,
+          maxWait: b.maxWait,
+          avgRide: b.served > 0 ? b.rideSum / b.served : 0,
+          energyKwh: b.energyWh / 1000
+        };
+      });
+      const hours = this.scheduleStats.hours.map(h => ({
+        hour: h.hour,
+        served: h.served,
+        avgWait: h.served > 0 ? h.waitSum / h.served : 0,
+        maxWait: h.maxWait,
+        energyKwh: h.energyWh / 1000
+      }));
+      const daysList = this.scheduleStats.days.map(d => ({
+        dayNum: d.dayNum, dow: d.dow, isWeekend: d.isWeekend,
+        served: d.served,
+        avgWait: d.served > 0 ? d.waitSum / d.served : 0,
+        maxWait: d.maxWait,
+        avgRide: d.served > 0 ? d.rideSum / d.served : 0,
+        energyKwh: d.energyWh / 1000
+      }));
+      const floorWaits = this.getFloorAvgWaits();
+      const topFloors = [];
+      for (let lvl = 0; lvl < this.totalFloors; lvl++) {
+        const fw = floorWaits[lvl];
+        if (fw && fw.samples > 0 && fw.avgWait !== null) {
+          topFloors.push({
+            lvl, label: this.formatFloor(lvl),
+            usage: this.config.floorMeta[lvl]?.usage || 'office',
+            avgWait: fw.avgWait,
+            samples: fw.samples,
+            demand: (this.floorDemandUp[lvl] || 0) + (this.floorDemandDown[lvl] || 0)
+          });
+        }
+      }
+      topFloors.sort((a, b) => b.avgWait - a.avgWait);
+      return {
+        days: this.config.scheduleDays,
+        elapsedSec: this.time,
+        algorithm: this.config.algorithm,
+        totalServed: m.served,
+        emServed: this.scheduleStats.emServed,
+        avgWait: m.avgWait,
+        maxWait: m.maxWait,
+        avgRide: m.avgRide,
+        totalEnergyWh: m.totalEnergyWh,
+        totalEnergyKwh: m.totalEnergyWh / 1000,
+        energyPerPax: m.energyPerPax,
+        slots, hours, daysList,
+        topFloors: topFloors.slice(0, 6)
+      };
     }
 
     getMetrics() {
@@ -1870,7 +2236,7 @@
       applyZoneSchemeToConfigs(clonedCars, zoneScheme, totalFloors, baseConfig.basementFloors);
     }
     const sim = new ElevatorSimulation({
-      ...baseConfig, emergencyActive: false, algorithm: algo,
+      ...baseConfig, emergencyActive: false, scheduleEnabled: false, algorithm: algo,
       floorMeta: clonedFloorMeta, carConfigs: clonedCars,
       aiPolicy: aiPolicy ? { ...aiPolicy } : { ...baseConfig.aiPolicy }
     }, seed);
@@ -1878,6 +2244,19 @@
     const dt = 0.1, steps = Math.round(durationSec / dt);
     for (let i = 0; i < steps; i++) sim.step(dt);
     return sim.getMetrics();
+  }
+
+  function createScheduleSim(baseConfig, days = 1, seed = 202612) {
+    const clonedFloorMeta = baseConfig.floorMeta.map(f => ({ ...f }));
+    const clonedCars = baseConfig.carConfigs.map(c => ({ ...c, allowedFloors: new Set(c.allowedFloors) }));
+    const s = new ElevatorSimulation({
+      ...baseConfig, emergencyActive: false,
+      scheduleEnabled: true, scheduleDays: days,
+      floorMeta: clonedFloorMeta, carConfigs: clonedCars,
+      aiPolicy: baseConfig.aiPolicy ? { ...baseConfig.aiPolicy } : { ...DEFAULT_AI_POLICY }
+    }, seed);
+    s.headless = true;
+    return s;
   }
 
   /* =========================================================
@@ -2745,6 +3124,15 @@
     setText('t-tr-l1', t.trL1); setText('t-tr-l2', t.trL2);
     setText('t-tr-b1', t.trB1); setText('t-tr-b2', t.trB2);
     setText('t-lbl-rate', t.lblRate);
+    setText('t-sec-sched', t.secSched); setText('t-sched-desc', t.schedDesc);
+    setText('t-period-1d', t.period1d); setText('t-period-7d', t.period7d); setText('t-period-30d', t.period30d);
+    setText('btn-sched-live', sim.config.scheduleEnabled ? t.schedLiveStop : t.schedLiveStart);
+    setText('btn-sched-fast', t.schedFastBtn); setText('btn-sched-cancel', t.schedCancel);
+    setText('btn-close-sched-report', t.close);
+    setText('t-sched-hourly', t.schedHourly); setText('t-sched-hourly-leg', t.schedHourlyLeg);
+    setText('t-sched-slots', t.schedSlotsTitle); setText('t-sched-days', t.schedDaysTitle);
+    setText('t-sched-floors', t.schedFloorsTitle);
+    if (lastScheduleReport) renderScheduleReport(lastScheduleReport);
     setText('t-sec-algo', t.secAlgo); setText('btn-run-benchmark', t.benchBtn);
     setText('t-bench-title', t.benchTitle); setText('btn-close-bench', t.close);
     setText('t-sec-car-floors', t.secCarFloors);
@@ -2943,15 +3331,208 @@
     ctx.fillStyle = pal.isLight ? 'rgba(37,99,235,0.12)' : 'rgba(59,130,246,0.18)'; ctx.fill();
   }
 
+  let selectedScheduleDays = 1;
+  let lastScheduleReport = null;
+  let fastRunCancelToken = null;
+
+  function drawScheduleHourlyChart(hours) {
+    const canvas = document.getElementById('sched-hourly-canvas');
+    if (!canvas || !hours || hours.length === 0) return;
+    const rect = canvas.getBoundingClientRect();
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const w = Math.max(180, Math.floor(rect.width || 320)), h = Math.max(96, Math.floor(rect.height || 112));
+    if (canvas.width !== Math.floor(w * dpr) || canvas.height !== Math.floor(h * dpr)) {
+      canvas.width = Math.floor(w * dpr); canvas.height = Math.floor(h * dpr);
+    }
+    const ctx = canvas.getContext('2d'), pal = scene.palette;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, w, h);
+    const padL = 26, padR = 8, padT = 8, padB = 18, pw = w - padL - padR, ph = h - padT - padB;
+    const maxPax = Math.max(10, ...hours.map(x => x.served));
+    const maxWait = Math.max(15, ...hours.map(x => x.avgWait));
+
+    ctx.strokeStyle = pal.chartGrid; ctx.lineWidth = 1;
+    ctx.fillStyle = pal.hudMuted; ctx.font = '10px ui-monospace, monospace'; ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+    for (let i = 0; i <= 2; i++) {
+      const y = padT + (ph * i) / 2;
+      ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(w - padR, y); ctx.stroke();
+      ctx.fillText(`${Math.round(maxWait * (1 - i / 2))}s`, padL - 3, y);
+    }
+
+    const bw = pw / 24;
+    for (let hr = 0; hr < 24; hr++) {
+      const item = hours[hr];
+      const barH = (item.served / maxPax) * ph;
+      const x = padL + hr * bw + 1;
+      let col = '#64748b';
+      if (hr >= 7 && hr < 10) col = '#10b981';
+      else if (hr >= 11 && hr < 14) col = '#f97316';
+      else if (hr >= 17 && hr < 20) col = '#0ea5e9';
+      else if (hr >= 10 && hr < 17) col = '#3b82f6';
+      ctx.fillStyle = col;
+      ctx.globalAlpha = 0.52;
+      ctx.fillRect(x, padT + ph - barH, Math.max(2, bw - 2), barH);
+      ctx.globalAlpha = 1;
+      if (hr % 4 === 0 || hr === 23) {
+        ctx.fillStyle = pal.hudMuted; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+        ctx.fillText(`${String(hr).padStart(2, '0')}`, x + bw * 0.5, padT + ph + 4);
+      }
+    }
+
+    ctx.beginPath();
+    let started = false;
+    for (let hr = 0; hr < 24; hr++) {
+      const item = hours[hr];
+      if (item.served === 0) continue;
+      const x = padL + (hr + 0.5) * bw;
+      const y = padT + ph - (item.avgWait / maxWait) * ph;
+      if (!started) { ctx.moveTo(x, y); started = true; } else ctx.lineTo(x, y);
+    }
+    ctx.strokeStyle = '#f59e0b'; ctx.lineWidth = 2; ctx.stroke();
+  }
+
+  function renderScheduleReport(report) {
+    lastScheduleReport = report;
+    const t = T();
+    const wrap = document.getElementById('sched-report-wrap');
+    if (!wrap || !report) return;
+    wrap.classList.remove('hidden');
+    document.getElementById('sched-report-title').textContent = t.schedRepTitle(report.days, report.algorithm);
+
+    const emPct = report.totalServed > 0 ? ((report.emServed / report.totalServed) * 100).toFixed(1) : '0.0';
+    const kpis = [
+      { lbl: t.schedKpis.served, val: report.totalServed.toLocaleString(), col: 'var(--fg)' },
+      { lbl: t.schedKpis.avgWait, val: `${report.avgWait.toFixed(1)}s`, col: report.avgWait >= 25 ? '#ef4444' : report.avgWait >= 15 ? '#f59e0b' : '#10b981' },
+      { lbl: t.schedKpis.maxWait, val: `${report.maxWait.toFixed(0)}s`, col: 'var(--fg)' },
+      { lbl: t.schedKpis.avgRide, val: `${report.avgRide.toFixed(1)}s`, col: 'var(--fg)' },
+      { lbl: t.schedKpis.energy, val: `${report.totalEnergyKwh.toFixed(1)} kWh`, col: 'var(--link)' },
+      { lbl: t.schedKpis.emServed, val: `${report.emServed.toLocaleString()} (${emPct}%)`, col: '#f97316' }
+    ];
+    document.getElementById('sched-kpi-grid').innerHTML = kpis.map(k => `
+      <div class="card" style="padding:6px 5px;">
+        <div class="muted" style="font-family:inherit;font-size:10px;">${k.lbl}</div>
+        <div style="font-weight:700;margin-top:2px;color:${k.col};font-size:12px;">${k.val}</div>
+      </div>
+    `).join('');
+
+    const hdrCols = t.schedCols;
+    const slotRows = [`
+      <div class="sched-row muted" style="font-family:inherit;font-weight:600;">
+        <span>${hdrCols[0]}</span><span style="text-align:right;">${hdrCols[1]}</span><span style="text-align:right;">${hdrCols[2]}</span><span style="text-align:right;">${hdrCols[3]}</span><span style="text-align:right;">${hdrCols[4]}</span>
+      </div>
+    `];
+    for (const s of report.slots) {
+      const wCol = s.avgWait >= 25 ? '#ef4444' : s.avgWait >= 15 ? '#f59e0b' : 'var(--fg)';
+      slotRows.push(`
+        <div class="sched-row">
+          <span style="display:flex;align-items:center;gap:4px;font-family:inherit;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
+            <span style="width:6px;height:6px;border-radius:99px;background:${s.color};flex-shrink:0;"></span>
+            <span>${t.schedSlotNames[s.key] || s.key}</span>
+          </span>
+          <span style="text-align:right;">${s.served.toLocaleString()}</span>
+          <span style="text-align:right;color:${wCol};font-weight:600;">${s.served > 0 ? s.avgWait.toFixed(1) + 's' : '-'}</span>
+          <span style="text-align:right;" class="muted">${s.served > 0 ? s.maxWait.toFixed(0) + 's' : '-'}</span>
+          <span style="text-align:right;" class="muted">${s.energyKwh.toFixed(2)}</span>
+        </div>
+      `);
+    }
+    document.getElementById('sched-slot-table').innerHTML = slotRows.join('');
+
+    const daysCard = document.getElementById('sched-days-card');
+    if (report.daysList && report.daysList.length > 1) {
+      daysCard.classList.remove('hidden');
+      const dCols = t.schedDayCols;
+      const dRows = [`
+        <div class="sched-row muted" style="font-family:inherit;font-weight:600;">
+          <span>${dCols[0]}</span><span style="text-align:right;">${dCols[1]}</span><span style="text-align:right;">${dCols[2]}</span><span style="text-align:right;">${dCols[3]}</span><span style="text-align:right;">${dCols[4]}</span>
+        </div>
+      `];
+      for (const d of report.daysList) {
+        const dowLbl = t.schedDow[d.dow] || '';
+        const wCol = d.avgWait >= 25 ? '#ef4444' : d.avgWait >= 15 ? '#f59e0b' : 'var(--fg)';
+        dRows.push(`
+          <div class="sched-row">
+            <span style="color:${d.isWeekend ? '#f97316' : 'var(--fg)'};font-weight:${d.isWeekend ? '650' : '500'};">D${d.dayNum} (${dowLbl})</span>
+            <span style="text-align:right;">${d.served.toLocaleString()}</span>
+            <span style="text-align:right;color:${wCol};font-weight:600;">${d.served > 0 ? d.avgWait.toFixed(1) + 's' : '-'}</span>
+            <span style="text-align:right;" class="muted">${d.served > 0 ? d.maxWait.toFixed(0) + 's' : '-'}</span>
+            <span style="text-align:right;" class="muted">${d.energyKwh.toFixed(2)}</span>
+          </div>
+        `);
+      }
+      document.getElementById('sched-day-table').innerHTML = dRows.join('');
+    } else {
+      daysCard.classList.add('hidden');
+    }
+
+    document.getElementById('sched-floor-table').innerHTML = report.topFloors.length > 0
+      ? report.topFloors.map(f => {
+          const uDef = FLOOR_USAGES[f.usage] || FLOOR_USAGES.office;
+          const wCol = f.avgWait >= 25 ? '#ef4444' : f.avgWait >= 15 ? '#f59e0b' : 'var(--fg)';
+          return `
+            <div class="row-between" style="font-size:11px;padding:2px 0;">
+              <span style="display:flex;align-items:center;gap:5px;">
+                <span style="width:7px;height:7px;border-radius:99px;background:${uDef.hex};display:inline-block;"></span>
+                <strong>${f.label}</strong>
+                <span class="muted" style="font-family:inherit;">${uDef[currentLang]}</span>
+              </span>
+              <span><strong style="color:${wCol};">${f.avgWait.toFixed(1)}s</strong> <span class="muted">(${f.samples.toLocaleString()} pax)</span></span>
+            </div>
+          `;
+        }).join('')
+      : `<div class="muted">-</div>`;
+
+    requestAnimationFrame(() => drawScheduleHourlyChart(report.hours));
+  }
+
+  function updateScheduleLiveUI() {
+    const t = T();
+    const liveBtn = document.getElementById('btn-sched-live');
+    const pill = document.getElementById('sched-live-pill');
+    const hud = document.getElementById('badge-schedule');
+    if (liveBtn) {
+      liveBtn.textContent = sim.config.scheduleEnabled ? t.schedLiveStop : t.schedLiveStart;
+      liveBtn.classList.toggle('btn-danger', Boolean(sim.config.scheduleEnabled));
+      liveBtn.setAttribute('data-active', String(Boolean(sim.config.scheduleEnabled)));
+    }
+    if (!sim.config.scheduleEnabled) {
+      if (pill) { pill.textContent = t.schedManual; pill.style.color = ''; }
+      if (hud) hud.classList.add('hidden');
+      return;
+    }
+    const sc = sim.currentSchedule || getScheduleStateAt(sim.time, sim.config.buildingTemplate);
+    const hhmm = `${String(sc.hour).padStart(2, '0')}:${String(sc.minute).padStart(2, '0')}`;
+    const dowStr = t.schedDow[sc.dow] || '';
+    const slotShort = t.schedSlotShort[sc.slotKey] || sc.slotKey;
+    const txt = t.schedLiveBadge(sim.config.scheduleDays, sc.dayNum, dowStr, hhmm, slotShort);
+    if (pill) { pill.textContent = `D${sc.dayNum}/${sim.config.scheduleDays} · ${hhmm}`; pill.style.color = sc.slotColor; }
+    if (hud) {
+      hud.classList.remove('hidden');
+      hud.textContent = txt;
+      hud.style.borderColor = sc.slotColor;
+      hud.style.color = sc.slotColor;
+    }
+  }
+
   function refreshTelemetryUI() {
     const t = T(), m = sim.getMetrics();
     const totalSec = Math.max(0, sim.time);
-    const hrs = Math.floor(totalSec / 3600);
-    const mins = Math.floor((totalSec % 3600) / 60);
-    const secs = totalSec % 60;
-    document.getElementById('sim-clock').textContent = hrs > 0
-      ? `${String(hrs).padStart(2, '0')}:${String(mins).padStart(2, '0')}:${String(Math.floor(secs)).padStart(2, '0')}`
-      : `${String(mins).padStart(2, '0')}:${secs.toFixed(1).padStart(4, '0')}`;
+    if (sim.config.scheduleEnabled) {
+      const sc = sim.currentSchedule || getScheduleStateAt(totalSec, sim.config.buildingTemplate);
+      const hhmm = `${String(sc.hour).padStart(2, '0')}:${String(sc.minute).padStart(2, '0')}`;
+      document.getElementById('sim-clock').textContent = `D${sc.dayNum} ${t.schedDow[sc.dow] || ''} ${hhmm}`;
+      updateScheduleLiveUI();
+      updateTrafficButtons();
+    } else {
+      const days = Math.floor(totalSec / 86400);
+      const hrs = Math.floor((totalSec % 86400) / 3600);
+      const mins = Math.floor((totalSec % 3600) / 60);
+      const secs = totalSec % 60;
+      document.getElementById('sim-clock').textContent = days > 0
+        ? `${days}d ${String(hrs).padStart(2, '0')}:${String(mins).padStart(2, '0')}`
+        : hrs > 0
+          ? `${String(hrs).padStart(2, '0')}:${String(mins).padStart(2, '0')}:${String(Math.floor(secs)).padStart(2, '0')}`
+          : `${String(mins).padStart(2, '0')}:${secs.toFixed(1).padStart(4, '0')}`;
+    }
     document.getElementById('kpi-avg-wait').textContent = `${m.avgWait.toFixed(1)}s`;
     document.getElementById('kpi-max-wait').textContent = `${m.maxWait.toFixed(1)}s`;
     document.getElementById('kpi-avg-ride').textContent = `${m.avgRide.toFixed(1)}s`;
@@ -3364,7 +3945,7 @@
   function setSimSpeed(val) {
     const parsed = Number(val);
     if (!Number.isFinite(parsed)) return;
-    simSpeed = clamp(Math.round(parsed * 10) / 10, 0.5, 100);
+    simSpeed = clamp(Math.round(parsed * 10) / 10, 0.5, 2000);
     document.querySelectorAll('.speed-btn').forEach(b => b.setAttribute('data-active', String(Number(b.dataset.speed) === simSpeed)));
     const inp = document.getElementById('inp-sim-speed');
     if (inp && Number(inp.value) !== simSpeed) inp.value = String(simSpeed);
@@ -3553,11 +4134,94 @@
 
   document.querySelectorAll('.traffic-btn').forEach(btn => {
     btn.addEventListener('click', () => {
+      if (sim.config.scheduleEnabled) {
+        sim.config.scheduleEnabled = false;
+        updateScheduleLiveUI();
+      }
       sim.config.trafficPattern = btn.dataset.traffic;
       updateTrafficButtons();
       sim.addLog(T().logTraffic(btn.firstElementChild.textContent));
       saveStateToStorage();
     });
+  });
+
+  document.querySelectorAll('.sched-period-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      selectedScheduleDays = Number(btn.dataset.period) || 1;
+      document.querySelectorAll('.sched-period-btn').forEach(b => b.setAttribute('data-active', String(Number(b.dataset.period) === selectedScheduleDays)));
+    });
+  });
+
+  document.getElementById('btn-sched-live')?.addEventListener('click', () => {
+    if (sim.config.scheduleEnabled) {
+      sim.config.scheduleEnabled = false;
+      updateScheduleLiveUI();
+      refreshTelemetryUI();
+      return;
+    }
+    sim.config.scheduleEnabled = true;
+    sim.config.scheduleDays = selectedScheduleDays;
+    sim.config.emergencyActive = false;
+    sim.reset(Math.floor(Math.random() * 100000));
+    trendHistory = []; trendMarkers = []; lastTrendSample = -1;
+    if (simSpeed <= 10) {
+      setSimSpeed(selectedScheduleDays === 1 ? 100 : selectedScheduleDays === 7 ? 500 : 1000);
+    }
+    isPlaying = true;
+    document.getElementById('btn-play').textContent = T().pause;
+    updateScheduleLiveUI();
+    updateHeaderBadges();
+    refreshTelemetryUI();
+  });
+
+  document.getElementById('btn-sched-fast')?.addEventListener('click', () => {
+    if (fastRunCancelToken) fastRunCancelToken.cancelled = true;
+    const token = { cancelled: false };
+    fastRunCancelToken = token;
+    const days = selectedScheduleDays;
+    const targetSec = days * 86400;
+    const runner = createScheduleSim(sim.config, days, 202612 + days);
+    const progWrap = document.getElementById('sched-progress-wrap');
+    const progBar = document.getElementById('sched-progress-bar');
+    const progTxt = document.getElementById('sched-progress-text');
+    const fastBtn = document.getElementById('btn-sched-fast');
+    progWrap.classList.remove('hidden');
+    fastBtn.disabled = true;
+    const stepDt = days >= 30 ? 0.45 : days >= 7 ? 0.35 : 0.25;
+
+    function runChunk() {
+      if (token.cancelled) {
+        progWrap.classList.add('hidden');
+        fastBtn.disabled = false;
+        return;
+      }
+      const t0 = performance.now();
+      while (!runner.scheduleDone && runner.time < targetSec) {
+        runner.stepFast(stepDt);
+        if (performance.now() - t0 > 14) break;
+      }
+      const pct = Math.min(100, Math.round((runner.time / targetSec) * 100));
+      const curDay = Math.min(days, Math.floor(runner.time / 86400) + 1);
+      progBar.style.width = `${pct}%`;
+      progTxt.textContent = T().schedProg(curDay, days, pct);
+      if (runner.scheduleDone || runner.time >= targetSec) {
+        progWrap.classList.add('hidden');
+        fastBtn.disabled = false;
+        const report = runner.getScheduleReport();
+        renderScheduleReport(report);
+        sim.addLog(T().logSchedDone(days, report.totalServed, report.avgWait));
+        return;
+      }
+      setTimeout(runChunk, 0);
+    }
+    setTimeout(runChunk, 0);
+  });
+
+  document.getElementById('btn-sched-cancel')?.addEventListener('click', () => {
+    if (fastRunCancelToken) fastRunCancelToken.cancelled = true;
+  });
+  document.getElementById('btn-close-sched-report')?.addEventListener('click', () => {
+    document.getElementById('sched-report-wrap').classList.add('hidden');
   });
 
   document.getElementById('call-type')?.addEventListener('change', e => {
@@ -3695,17 +4359,30 @@
     prevTs = ts;
     if (isPlaying && realDt > 0) {
       const scaledDt = realDt * simSpeed;
-      const maxSubDt = simSpeed > 16 ? 0.1 : 0.05;
+      const maxSubDt = simSpeed > 500 ? 0.25 : simSpeed > 100 ? 0.2 : simSpeed > 16 ? 0.1 : 0.05;
       const subSteps = Math.max(1, Math.ceil(scaledDt / maxSubDt));
       const stepDt = scaledDt / subSteps;
       const trendInterval = simSpeed >= 25 ? Math.max(2, simSpeed * 0.15) : 1.5;
+      const tStart = performance.now();
       for (let i = 0; i < subSteps; i++) {
-        sim.step(stepDt);
+        if (simSpeed >= 100) sim.stepFast(stepDt);
+        else sim.step(stepDt);
         if (sim.time - lastTrendSample >= trendInterval) {
           lastTrendSample = sim.time;
           trendHistory.push({ t: sim.time, avgWait: sim.getMetrics().avgWait });
           if (trendHistory.length > 90) trendHistory.shift();
         }
+        if (sim.config.scheduleEnabled && sim.scheduleDone) {
+          isPlaying = false;
+          document.getElementById('btn-play').textContent = T().resume;
+          const report = sim.getScheduleReport();
+          sim.addLog(T().logSchedDone(report.days, report.totalServed, report.avgWait));
+          renderScheduleReport(report);
+          updateScheduleLiveUI();
+          refreshTelemetryUI();
+          break;
+        }
+        if (i > 4 && (performance.now() - tStart) > 14) break;
       }
     }
     scene.render(sim, realDt);

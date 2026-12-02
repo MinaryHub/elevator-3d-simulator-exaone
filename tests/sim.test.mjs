@@ -174,6 +174,52 @@ test('runHeadlessBenchmark supports optional zoneScheme evaluation', () => {
   assert.ok(mKeep.served > 10 && mSplit.served > 10);
 });
 
+test('Full elevators never deadlock opening/closing doors repeatedly under heavy crowd overflow', () => {
+  for (const algo of simMod.ALGO_IDS) {
+    const sim = new simMod.ElevatorSimulation({
+      aboveFloors: 10, basementFloors: 4, floorHeight: 3.6,
+      elevatorCount: 3, emergencyElevatorCount: 1, capacity: 6,
+      arrivalRatePerMin: 0, algorithm: algo
+    }, 321);
+    sim.headless = true;
+
+    // Spawn 48 overflow passengers across B4..1F (8x single-car capacity)
+    let spawned = 0;
+    for (let lvl = 0; lvl <= sim.groundIdx; lvl++) {
+      for (let k = 0; k < 10; k++) {
+        const dest = sim.groundIdx + 1 + (k % (sim.config.aboveFloors - 1));
+        if (sim.spawnPassenger(lvl, dest)) spawned++;
+      }
+    }
+
+    // Track consecutive same-floor door openings without moving
+    const sameFloorOpens = new Array(sim.elevators.length).fill(0);
+    const lastOpenFloor = new Array(sim.elevators.length).fill(-999);
+    const prevStates = sim.elevators.map(c => c.state);
+
+    for (let step = 0; step < 3000; step++) {
+      sim.step(0.1);
+      sim.elevators.forEach((car, i) => {
+        if (prevStates[i] !== 'OPENING' && car.state === 'OPENING') {
+          const fl = Math.round(car.levelPos);
+          if (fl === lastOpenFloor[i] && car.passengers.length >= sim.config.capacity) {
+            sameFloorOpens[i]++;
+          } else {
+            sameFloorOpens[i] = 0;
+            lastOpenFloor[i] = fl;
+          }
+          assert.equal(sameFloorOpens[i], 0, `${algo}: car ${car.name} reopened doors while FULL at floor ${fl}`);
+        }
+        prevStates[i] = car.state;
+      });
+      if (sim.completedCount === spawned) break;
+    }
+
+    assert.equal(sim.completedCount, spawned, `${algo}: all ${spawned} overflow passengers must be served (got ${sim.completedCount})`);
+    assert.equal(sim.waiting.length, 0, `${algo}: no passengers should remain stuck waiting`);
+  }
+});
+
 function createMockRes() {
   const headers = {};
   const res = {

@@ -1310,8 +1310,11 @@
 
     scoreCarForPassenger(car, p, algo) {
       const dist = Math.abs(car.levelPos - p.from);
+      const isPhysicallyFull = car.passengers.length >= this.config.capacity;
       const loadRatio = (car.passengers.length + car.assignedCalls.size) / this.config.capacity;
-      const fullPenalty = loadRatio >= 1.0 ? 80 : loadRatio >= 0.85 ? 25 : 0;
+      const fullPenalty = isPhysicallyFull
+        ? 500 + loadRatio * 40
+        : loadRatio >= 1.0 ? 80 + (loadRatio - 1.0) * 60 : loadRatio >= 0.85 ? 25 : 0;
       const movingToward = car.dir === 0 || (car.dir > 0 && p.from >= car.levelPos - 0.15) || (car.dir < 0 && p.from <= car.levelPos + 0.15);
       const sameDir = car.dir === 0 || car.dir === p.dir;
       // Slightly prefer regular passenger cars over emergency assist car when equal
@@ -1400,7 +1403,8 @@
         const curCar = this.elevators[p.assignedCar];
         const age = this.time - p.spawnTime;
         const invalid = !curCar || !this.carCanServe(curCar, p.from) || !this.carCanServe(curCar, p.to);
-        if (invalid || (algo === 'EXAONE_AI' && age > 22 && Math.abs(curCar.levelPos - p.from) > 4)) {
+        const assignedToFullCar = !!curCar && curCar.passengers.length >= this.config.capacity;
+        if (invalid || assignedToFullCar || (algo === 'EXAONE_AI' && age > 22 && Math.abs(curCar.levelPos - p.from) > 4)) {
           if (curCar) curCar.assignedCalls.delete(p.id);
           p.assignedCar = null;
           this.assignCall(p);
@@ -1420,24 +1424,29 @@
         return null;
       }
 
-      // Emergency car in Standby mode returns to 1F when idle
-      if (!this.config.emergencyActive && car.isEmergency && this.config.emergencyNormalMode === 'standby') {
-        const stopSet = new Set();
-        for (const p of car.passengers) stopSet.add(p.to);
-        car.stops = stopSet;
-        if (stopSet.size === 0) {
-          if (Math.abs(car.levelPos - this.groundIdx) > 0.15) {
-            car.dir = this.groundIdx > car.levelPos ? 1 : -1;
-            return this.groundIdx;
-          }
-          car.dir = 0; return null;
+      // Emergency car in Standby mode returns to 1F when idle (and never picks up hall calls)
+      const isStandbyEm = !this.config.emergencyActive && car.isEmergency && this.config.emergencyNormalMode === 'standby';
+      if (isStandbyEm && car.passengers.length === 0) {
+        car.stops = new Set();
+        if (Math.abs(car.levelPos - this.groundIdx) > 0.15) {
+          car.dir = this.groundIdx > car.levelPos ? 1 : -1;
+          return this.groundIdx;
         }
+        car.dir = 0; return null;
       }
 
       const algo = this.config.algorithm;
       const stopSet = new Set();
       for (const p of car.passengers) stopSet.add(p.to);
-      for (const p of this.waiting) if (p.assignedCar === car.id) stopSet.add(p.from);
+      // Never target hall-call pickup floors when the car is already full or cannot board
+      const canBoardMore = !isStandbyEm && car.passengers.length < this.config.capacity;
+      if (canBoardMore) {
+        for (const p of this.waiting) {
+          if (p.assignedCar === car.id && this.carCanServe(car, p.from) && this.carCanServe(car, p.to)) {
+            stopSet.add(p.from);
+          }
+        }
+      }
       car.stops = stopSet;
 
       if (stopSet.size === 0) {
@@ -1524,7 +1533,9 @@
       car.passengers = remaining;
 
       let boarded = 0; const stillWaiting = [];
-      const allowBoarding = !(this.config.emergencyActive && !car.isEmergency);
+      const overflowToReassign = [];
+      const allowBoarding = !(this.config.emergencyActive && !car.isEmergency) &&
+        !(car.isEmergency && !this.config.emergencyActive && this.config.emergencyNormalMode === 'standby');
       for (const p of this.waiting) {
         const canServeDest = this.carCanServe(car, p.to);
         const dcsFreeMatch = this.config.algorithm === 'DCS' && (car.dir === 0 || car.dir === p.dir) && (car.stops.has(p.to) || car.passengers.length === 0);
@@ -1538,9 +1549,18 @@
           }
           p.assignedCar = car.id; car.assignedCalls.delete(p.id);
           car.passengers.push(p); car.stops.add(p.to); boarded++;
-        } else stillWaiting.push(p);
+        } else {
+          // If car is full (or cannot take this floor's assigned waiter), release so car leaves and another car serves them
+          if (p.from === floorLvl && p.assignedCar === car.id) {
+            car.assignedCalls.delete(p.id);
+            p.assignedCar = null;
+            overflowToReassign.push(p);
+          }
+          stillWaiting.push(p);
+        }
       }
       this.waiting = stillWaiting;
+      for (const p of overflowToReassign) this.assignCall(p);
 
       // Spawn 2nd leg for transfer passengers while preserving cumulative wait & ride time
       for (const tr of transferSpawns) this.spawnPassenger(tr.from, tr.to, true, tr.meta);
@@ -1551,6 +1571,20 @@
       if (car.dir === 0 && car.passengers.length > 0) car.dir = car.passengers[0].to > floorLvl ? 1 : -1;
       const dwellScale = this.config.algorithm === 'EXAONE_AI' ? (this.config.aiPolicy.doorDwellScale || 0.9) : 1.0;
       return Math.max(0.8, (1.1 + (exited + boarded) * 0.35) * dwellScale);
+    }
+
+    hasActionAtFloor(car, floorLvl) {
+      if (this.config.emergencyActive && !car.isEmergency) {
+        return floorLvl === this.groundIdx && car.passengers.length > 0;
+      }
+      if (car.passengers.some(p => p.to === floorLvl)) return true;
+      const isStandbyEm = !this.config.emergencyActive && car.isEmergency && this.config.emergencyNormalMode === 'standby';
+      if (isStandbyEm || car.passengers.length >= this.config.capacity) return false;
+      return this.waiting.some(p =>
+        p.from === floorLvl &&
+        this.carCanServe(car, p.to) &&
+        (p.assignedCar === car.id || car.dir === 0 || car.dir === p.dir)
+      );
     }
 
     step(dt) {
@@ -1585,8 +1619,14 @@
           const next = this.chooseNextTarget(car);
           if (next !== null) {
             car.targetLevel = next; car.idleTimer = 0;
-            if (Math.abs(car.levelPos - next) < 0.04) { car.levelPos = next; car.state = 'OPENING'; car.stateTimer = 0.65; }
-            else car.state = 'MOVING';
+            if (Math.abs(car.levelPos - next) < 0.04) {
+              car.levelPos = next;
+              if (this.hasActionAtFloor(car, next)) {
+                car.state = 'OPENING'; car.stateTimer = 0.65;
+              }
+            } else {
+              car.state = 'MOVING';
+            }
           }
         } else if (car.state === 'MOVING') {
           const next = this.chooseNextTarget(car);
@@ -1598,9 +1638,7 @@
 
           if (dist <= 0.025 || (stopDist >= dist && speed <= accelFloors * dt * 1.6)) {
             car.levelPos = car.targetLevel; car.velocity = 0;
-            const hasEx = (this.config.emergencyActive && !car.isEmergency && car.targetLevel === this.groundIdx) ||
-              car.passengers.some(p => p.to === car.targetLevel) ||
-              this.waiting.some(p => p.from === car.targetLevel && this.carCanServe(car, p.to) && (p.assignedCar === car.id || car.passengers.length < this.config.capacity));
+            const hasEx = this.hasActionAtFloor(car, car.targetLevel);
             if (hasEx) { car.state = 'OPENING'; car.stateTimer = 0.65; }
             else {
               car.state = 'IDLE';

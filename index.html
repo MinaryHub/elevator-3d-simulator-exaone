@@ -513,12 +513,22 @@
                   <button id="btn-close-sched-report" class="link-btn muted">Close</button>
                 </div>
                 <div id="sched-kpi-grid" class="grid-3 mono" style="text-align:center;"></div>
+                <div id="sched-hover-info" class="card mono" style="padding:5px 8px;font-size:11px;display:flex;justify-content:space-between;align-items:center;gap:6px;background:var(--content);">
+                  <span id="sched-hover-txt" class="muted">Hover over a chart to inspect hourly wait &amp; throughput</span>
+                </div>
                 <div class="card" style="padding:8px;">
                   <div class="row-between" style="margin-bottom:5px;">
-                    <span id="t-sched-hourly" style="font-weight:600;">24h Hourly Demand &amp; Avg Wait</span>
-                    <span id="t-sched-hourly-leg" class="muted">Bars: Pax · Line: Wait(s)</span>
+                    <span id="t-sched-wait-chart" style="font-weight:600;">Hourly Avg Wait Time (00h–23h)</span>
+                    <span id="sched-wait-peak" class="mono" style="color:#f59e0b;font-weight:600;">-</span>
                   </div>
-                  <div style="position:relative;width:100%;height:112px;"><canvas id="sched-hourly-canvas" style="width:100%;height:100%;display:block;"></canvas></div>
+                  <div style="position:relative;width:100%;height:128px;"><canvas id="sched-wait-canvas" style="width:100%;height:100%;display:block;cursor:crosshair;"></canvas></div>
+                </div>
+                <div class="card" style="padding:8px;">
+                  <div class="row-between" style="margin-bottom:5px;">
+                    <span id="t-sched-tput-chart" style="font-weight:600;">Hourly Throughput (pax/h)</span>
+                    <span id="sched-tput-peak" class="mono" style="color:#10b981;font-weight:600;">-</span>
+                  </div>
+                  <div style="position:relative;width:100%;height:128px;"><canvas id="sched-tput-canvas" style="width:100%;height:100%;display:block;cursor:crosshair;"></canvas></div>
                 </div>
                 <div class="card stack-xs" style="padding:8px;">
                   <div id="t-sched-slots" style="font-weight:600;">By Time-of-Day Event</div>
@@ -771,7 +781,13 @@
       schedManual: 'Manual', schedLiveBadge: (d, dayNum, dowStr, hhmm, slotName) => `AUTO ${d}D · D${dayNum}(${dowStr}) ${hhmm} · ${slotName}`,
       schedProg: (day, tot, pct) => `Simulating Day ${day}/${tot} (${pct}%)`,
       schedRepTitle: (d, algo) => `${d === 1 ? '1-Day (24h)' : d === 7 ? '1-Week (7d)' : '1-Month (30d)'} Statistics Report · ${algo}`,
-      schedHourly: '24h Hourly Demand & Avg Wait', schedHourlyLeg: 'Bars: Pax · Line: Wait(s)',
+      schedWaitChart: 'Hourly Avg Wait Time (00h–23h)',
+      schedTputChart: d => d > 1 ? 'Hourly Throughput (Avg pax/h)' : 'Hourly Throughput (pax/h)',
+      schedWaitPeak: (h, s) => `Peak ${String(h).padStart(2, '0')}h: ${s.toFixed(1)}s`,
+      schedTputPeak: (h, n) => `Peak ${String(h).padStart(2, '0')}h: ${Math.round(n).toLocaleString()} pax/h`,
+      schedHoverHint: 'Hover over either chart to inspect exact hourly wait & throughput',
+      schedHoverDetail: (h, avgW, maxW, perH, tot, days) =>
+        `${String(h).padStart(2, '0')}:00–${String((h + 1) % 24).padStart(2, '0')}:00 · Avg Wait ${avgW.toFixed(1)}s (Max ${maxW.toFixed(0)}s) · ${Math.round(perH).toLocaleString()} pax/h${days > 1 ? ` (Total ${tot.toLocaleString()})` : ''}`,
       schedSlotsTitle: 'By Time-of-Day Event (Auto Applied)', schedDaysTitle: 'Daily Breakdown (Weekday vs Weekend)',
       schedFloorsTitle: 'Top Bottleneck Floors (Avg Wait)',
       schedCols: ['Event', 'Pax', 'AvgW', 'MaxW', 'kWh'],
@@ -928,7 +944,13 @@
       schedManual: '수동 모드', schedLiveBadge: (d, dayNum, dowStr, hhmm, slotName) => `자동 ${d}일 · ${dayNum}일차(${dowStr}) ${hhmm} · ${slotName}`,
       schedProg: (day, tot, pct) => `시뮬레이션 중: ${day}/${tot}일차 (${pct}%)`,
       schedRepTitle: (d, algo) => `${d === 1 ? '1일 (24시간)' : d === 7 ? '1주일 (7일)' : '1개월 (30일)'} 통계 리포트 · ${algo}`,
-      schedHourly: '24시간 수송량 · 평균 대기', schedHourlyLeg: '막대: 수송 · 선: 대기(s)',
+      schedWaitChart: '시간별 평균 대기시간 (00시~23시)',
+      schedTputChart: d => d > 1 ? '시간별 처리량 (일평균 명/h)' : '시간별 처리량 (명/h)',
+      schedWaitPeak: (h, s) => `최고 ${String(h).padStart(2, '0')}시: ${s.toFixed(1)}s`,
+      schedTputPeak: (h, n) => `최대 ${String(h).padStart(2, '0')}시: ${Math.round(n).toLocaleString()}명/h`,
+      schedHoverHint: '그래프에 마우스를 올리면 시간별 평균 대기시간·처리량을 자세히 볼 수 있습니다',
+      schedHoverDetail: (h, avgW, maxW, perH, tot, days) =>
+        `${String(h).padStart(2, '0')}시~${String((h + 1) % 24).padStart(2, '0')}시 · 평균대기 ${avgW.toFixed(1)}s (최대 ${maxW.toFixed(0)}s) · 처리량 ${Math.round(perH).toLocaleString()}명/h${days > 1 ? ` (누적 ${tot.toLocaleString()}명)` : ''}`,
       schedSlotsTitle: '시간대별 이벤트 자동적용 통계', schedDaysTitle: '일별 요약 (평일 · 주말 구분)',
       schedFloorsTitle: '혼잡 상위 층 (평균 대기시간 기준)',
       schedCols: ['이벤트', '수송', '평균', '최대', 'kWh'],
@@ -3129,7 +3151,9 @@
     setText('btn-sched-live', sim.config.scheduleEnabled ? t.schedLiveStop : t.schedLiveStart);
     setText('btn-sched-fast', t.schedFastBtn); setText('btn-sched-cancel', t.schedCancel);
     setText('btn-close-sched-report', t.close);
-    setText('t-sched-hourly', t.schedHourly); setText('t-sched-hourly-leg', t.schedHourlyLeg);
+    setText('t-sched-wait-chart', t.schedWaitChart);
+    setText('t-sched-tput-chart', t.schedTputChart(lastScheduleReport?.days || selectedScheduleDays));
+    if (hoveredSchedHour === null) setText('sched-hover-txt', t.schedHoverHint);
     setText('t-sched-slots', t.schedSlotsTitle); setText('t-sched-days', t.schedDaysTitle);
     setText('t-sched-floors', t.schedFloorsTitle);
     if (lastScheduleReport) renderScheduleReport(lastScheduleReport);
@@ -3333,62 +3357,199 @@
 
   let selectedScheduleDays = 1;
   let lastScheduleReport = null;
+  let hoveredSchedHour = null;
   let fastRunCancelToken = null;
 
-  function drawScheduleHourlyChart(hours) {
-    const canvas = document.getElementById('sched-hourly-canvas');
-    if (!canvas || !hours || hours.length === 0) return;
-    const rect = canvas.getBoundingClientRect();
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const w = Math.max(180, Math.floor(rect.width || 320)), h = Math.max(96, Math.floor(rect.height || 112));
-    if (canvas.width !== Math.floor(w * dpr) || canvas.height !== Math.floor(h * dpr)) {
-      canvas.width = Math.floor(w * dpr); canvas.height = Math.floor(h * dpr);
-    }
-    const ctx = canvas.getContext('2d'), pal = scene.palette;
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, w, h);
-    const padL = 26, padR = 8, padT = 8, padB = 18, pw = w - padL - padR, ph = h - padT - padB;
-    const maxPax = Math.max(10, ...hours.map(x => x.served));
-    const maxWait = Math.max(15, ...hours.map(x => x.avgWait));
+  function drawScheduleHourlyCharts(report) {
+    if (!report || !report.hours || report.hours.length === 0) return;
+    const hours = report.hours;
+    const days = Math.max(1, Number(report.days) || 1);
+    const t = T(), pal = scene.palette;
+    const perHourTput = hours.map(x => x.served / days);
 
-    ctx.strokeStyle = pal.chartGrid; ctx.lineWidth = 1;
-    ctx.fillStyle = pal.hudMuted; ctx.font = '10px ui-monospace, monospace'; ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
-    for (let i = 0; i <= 2; i++) {
-      const y = padT + (ph * i) / 2;
-      ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(w - padR, y); ctx.stroke();
-      ctx.fillText(`${Math.round(maxWait * (1 - i / 2))}s`, padL - 3, y);
-    }
-
-    const bw = pw / 24;
+    // Peak annotations
+    let peakWaitHr = 0, peakWaitVal = 0, peakTputHr = 0, peakTputVal = 0;
     for (let hr = 0; hr < 24; hr++) {
-      const item = hours[hr];
-      const barH = (item.served / maxPax) * ph;
-      const x = padL + hr * bw + 1;
-      let col = '#64748b';
-      if (hr >= 7 && hr < 10) col = '#10b981';
-      else if (hr >= 11 && hr < 14) col = '#f97316';
-      else if (hr >= 17 && hr < 20) col = '#0ea5e9';
-      else if (hr >= 10 && hr < 17) col = '#3b82f6';
-      ctx.fillStyle = col;
-      ctx.globalAlpha = 0.52;
-      ctx.fillRect(x, padT + ph - barH, Math.max(2, bw - 2), barH);
-      ctx.globalAlpha = 1;
-      if (hr % 4 === 0 || hr === 23) {
-        ctx.fillStyle = pal.hudMuted; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
-        ctx.fillText(`${String(hr).padStart(2, '0')}`, x + bw * 0.5, padT + ph + 4);
+      if (hours[hr].avgWait > peakWaitVal) { peakWaitVal = hours[hr].avgWait; peakWaitHr = hr; }
+      if (perHourTput[hr] > peakTputVal) { peakTputVal = perHourTput[hr]; peakTputHr = hr; }
+    }
+    const wpEl = document.getElementById('sched-wait-peak');
+    if (wpEl) wpEl.textContent = peakWaitVal > 0 ? t.schedWaitPeak(peakWaitHr, peakWaitVal) : '-';
+    const tpEl = document.getElementById('sched-tput-peak');
+    if (tpEl) tpEl.textContent = peakTputVal > 0 ? t.schedTputPeak(peakTputHr, peakTputVal) : '-';
+
+    // Update hover inspector text
+    const hoverEl = document.getElementById('sched-hover-txt');
+    if (hoverEl) {
+      if (hoveredSchedHour !== null && hours[hoveredSchedHour]) {
+        const it = hours[hoveredSchedHour];
+        hoverEl.textContent = t.schedHoverDetail(hoveredSchedHour, it.avgWait, it.maxWait, perHourTput[hoveredSchedHour], it.served, days);
+        hoverEl.classList.remove('muted');
+      } else {
+        hoverEl.textContent = t.schedHoverHint;
+        hoverEl.classList.add('muted');
       }
     }
 
-    ctx.beginPath();
-    let started = false;
-    for (let hr = 0; hr < 24; hr++) {
-      const item = hours[hr];
-      if (item.served === 0) continue;
-      const x = padL + (hr + 0.5) * bw;
-      const y = padT + ph - (item.avgWait / maxWait) * ph;
-      if (!started) { ctx.moveTo(x, y); started = true; } else ctx.lineTo(x, y);
+    const prepCanvas = (id) => {
+      const canvas = document.getElementById(id);
+      if (!canvas) return null;
+      const rect = canvas.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const w = Math.max(200, Math.floor(rect.width || 340)), h = Math.max(110, Math.floor(rect.height || 128));
+      if (canvas.width !== Math.floor(w * dpr) || canvas.height !== Math.floor(h * dpr)) {
+        canvas.width = Math.floor(w * dpr); canvas.height = Math.floor(h * dpr);
+      }
+      const ctx = canvas.getContext('2d');
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, w, h);
+      return { canvas, ctx, w, h };
+    };
+
+    const drawEventBands = (ctx, padL, padT, pw, ph) => {
+      const bands = [
+        { s: 7, e: 9.5, col: 'rgba(16,185,129,0.10)' },   // Morning Rush
+        { s: 11.5, e: 13.5, col: 'rgba(249,115,22,0.10)' }, // Lunch Peak
+        { s: 17.5, e: 19.5, col: 'rgba(14,165,233,0.10)' }  // Evening Rush
+      ];
+      for (const b of bands) {
+        const x1 = padL + (b.s / 24) * pw, x2 = padL + (b.e / 24) * pw;
+        ctx.fillStyle = b.col;
+        ctx.fillRect(x1, padT, x2 - x1, ph);
+      }
+    };
+
+    const drawHourAxis = (ctx, padL, padT, pw, ph) => {
+      const bw = pw / 24;
+      ctx.fillStyle = pal.hudMuted; ctx.font = '10px ui-monospace, monospace';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+      for (let hr = 0; hr < 24; hr++) {
+        if (hr % 3 === 0 || hr === 23) {
+          ctx.fillText(String(hr).padStart(2, '0'), padL + (hr + 0.5) * bw, padT + ph + 4);
+        }
+      }
+    };
+
+    // 1. Hourly Avg Wait Time Line + Area Chart
+    const wc = prepCanvas('sched-wait-canvas');
+    if (wc) {
+      const { ctx, w, h } = wc;
+      const padL = 36, padR = 10, padT = 10, padB = 18, pw = w - padL - padR, ph = h - padT - padB;
+      const maxWait = Math.max(15, peakWaitVal * 1.15);
+      drawEventBands(ctx, padL, padT, pw, ph);
+
+      ctx.strokeStyle = pal.hudBorder; ctx.lineWidth = 0.7;
+      ctx.fillStyle = pal.hudMuted; ctx.font = '10px ui-monospace, monospace'; ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+      for (let i = 0; i <= 2; i++) {
+        const y = padT + (ph * i) / 2;
+        ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(w - padR, y); ctx.stroke();
+        ctx.fillText(`${Math.round(maxWait * (1 - i / 2))}s`, padL - 4, y);
+      }
+      drawHourAxis(ctx, padL, padT, pw, ph);
+
+      const bw = pw / 24;
+      const pts = [];
+      for (let hr = 0; hr < 24; hr++) {
+        const x = padL + (hr + 0.5) * bw;
+        const y = padT + ph - (hours[hr].avgWait / maxWait) * ph;
+        pts.push({ hr, x, y, val: hours[hr].avgWait, served: hours[hr].served });
+      }
+      // Shaded area
+      ctx.beginPath();
+      ctx.moveTo(pts[0].x, padT + ph);
+      for (const pt of pts) ctx.lineTo(pt.x, pt.y);
+      ctx.lineTo(pts[pts.length - 1].x, padT + ph);
+      ctx.closePath();
+      ctx.fillStyle = pal.isLight ? 'rgba(245,158,11,0.18)' : 'rgba(245,158,11,0.20)';
+      ctx.fill();
+
+      // Line
+      ctx.beginPath();
+      pts.forEach((pt, idx) => { if (idx === 0) ctx.moveTo(pt.x, pt.y); else ctx.lineTo(pt.x, pt.y); });
+      ctx.strokeStyle = '#f59e0b'; ctx.lineWidth = 2; ctx.stroke();
+
+      // Hover crosshair & points
+      if (hoveredSchedHour !== null && pts[hoveredSchedHour]) {
+        const hp = pts[hoveredSchedHour];
+        ctx.save(); ctx.strokeStyle = 'rgba(245,158,11,0.65)'; ctx.setLineDash([3, 3]); ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(hp.x, padT); ctx.lineTo(hp.x, padT + ph); ctx.stroke(); ctx.restore();
+      }
+      for (const pt of pts) {
+        if (pt.served === 0) continue;
+        const isHov = pt.hr === hoveredSchedHour;
+        const isPeak = pt.hr === peakWaitHr && peakWaitVal > 0;
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, isHov ? 4.5 : isPeak ? 3.6 : 2.3, 0, Math.PI * 2);
+        ctx.fillStyle = isHov ? '#ffffff' : (pt.val >= 25 ? '#ef4444' : '#f59e0b');
+        ctx.fill();
+        if (isHov || isPeak) { ctx.strokeStyle = '#f59e0b'; ctx.lineWidth = 1.6; ctx.stroke(); }
+      }
     }
-    ctx.strokeStyle = '#f59e0b'; ctx.lineWidth = 2; ctx.stroke();
+
+    // 2. Hourly Throughput Bar Chart
+    const tc = prepCanvas('sched-tput-canvas');
+    if (tc) {
+      const { ctx, w, h } = tc;
+      const padL = 36, padR = 10, padT = 10, padB = 18, pw = w - padL - padR, ph = h - padT - padB;
+      const maxTput = Math.max(10, peakTputVal * 1.15);
+      drawEventBands(ctx, padL, padT, pw, ph);
+
+      ctx.strokeStyle = pal.hudBorder; ctx.lineWidth = 0.7;
+      ctx.fillStyle = pal.hudMuted; ctx.font = '10px ui-monospace, monospace'; ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+      for (let i = 0; i <= 2; i++) {
+        const y = padT + (ph * i) / 2;
+        ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(w - padR, y); ctx.stroke();
+        const v = Math.round(maxTput * (1 - i / 2));
+        ctx.fillText(v >= 1000 ? `${(v / 1000).toFixed(1)}k` : String(v), padL - 4, y);
+      }
+      drawHourAxis(ctx, padL, padT, pw, ph);
+
+      const bw = pw / 24;
+      for (let hr = 0; hr < 24; hr++) {
+        const val = perHourTput[hr];
+        const barH = (val / maxTput) * ph;
+        const x = padL + hr * bw + 1.5;
+        const barW = Math.max(3, bw - 3);
+        let col = '#64748b';
+        if (hr >= 7 && hr < 10) col = '#10b981';
+        else if (hr >= 11 && hr < 14) col = '#f97316';
+        else if (hr >= 17 && hr < 20) col = '#0ea5e9';
+        else if (hr >= 10 && hr < 17) col = '#3b82f6';
+        const isHov = hr === hoveredSchedHour;
+        ctx.fillStyle = col;
+        ctx.globalAlpha = isHov ? 1.0 : 0.78;
+        ctx.fillRect(x, padT + ph - barH, barW, barH);
+        ctx.globalAlpha = 1;
+        if (isHov) {
+          ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.2;
+          ctx.strokeRect(x, padT + ph - barH, barW, barH);
+        }
+      }
+    }
   }
+
+  function bindScheduleChartHover(canvasId) {
+    const el = document.getElementById(canvasId);
+    if (!el) return;
+    el.addEventListener('pointermove', e => {
+      if (!lastScheduleReport) return;
+      const rect = el.getBoundingClientRect();
+      const padL = 36, padR = 10, pw = Math.max(1, rect.width - padL - padR);
+      const rx = e.clientX - rect.left - padL;
+      const hr = rx >= 0 && rx <= pw ? clamp(Math.floor((rx / pw) * 24), 0, 23) : null;
+      if (hr !== hoveredSchedHour) {
+        hoveredSchedHour = hr;
+        drawScheduleHourlyCharts(lastScheduleReport);
+      }
+    });
+    el.addEventListener('pointerleave', () => {
+      if (hoveredSchedHour !== null) {
+        hoveredSchedHour = null;
+        if (lastScheduleReport) drawScheduleHourlyCharts(lastScheduleReport);
+      }
+    });
+  }
+  bindScheduleChartHover('sched-wait-canvas');
+  bindScheduleChartHover('sched-tput-canvas');
 
   function renderScheduleReport(report) {
     lastScheduleReport = report;
@@ -3397,6 +3558,8 @@
     if (!wrap || !report) return;
     wrap.classList.remove('hidden');
     document.getElementById('sched-report-title').textContent = t.schedRepTitle(report.days, report.algorithm);
+    const tputTitleEl = document.getElementById('t-sched-tput-chart');
+    if (tputTitleEl) tputTitleEl.textContent = t.schedTputChart(report.days);
 
     const emPct = report.totalServed > 0 ? ((report.emServed / report.totalServed) * 100).toFixed(1) : '0.0';
     const kpis = [
@@ -3481,7 +3644,7 @@
         }).join('')
       : `<div class="muted">-</div>`;
 
-    requestAnimationFrame(() => drawScheduleHourlyChart(report.hours));
+    requestAnimationFrame(() => drawScheduleHourlyCharts(report));
   }
 
   function updateScheduleLiveUI() {
@@ -3964,6 +4127,7 @@
     scene.palette = scene.readThemePalette();
     if (document.getElementById('btn-theme')) document.getElementById('btn-theme').textContent = document.documentElement.classList.contains('light') ? T().themeDark : T().themeLight;
     drawTrendChart();
+    if (lastScheduleReport) drawScheduleHourlyCharts(lastScheduleReport);
     saveStateToStorage();
   });
 
@@ -4172,6 +4336,7 @@
     updateScheduleLiveUI();
     updateHeaderBadges();
     refreshTelemetryUI();
+    renderScheduleReport(sim.getScheduleReport());
   });
 
   document.getElementById('btn-sched-fast')?.addEventListener('click', () => {
@@ -4338,7 +4503,8 @@
   });
   document.getElementById('btn-clear-log').addEventListener('click', () => { sim.logs = []; refreshTelemetryUI(); });
 
-  window.addEventListener('themechange', () => { scene.palette = scene.readThemePalette(); drawTrendChart(); });
+  window.addEventListener('themechange', () => { scene.palette = scene.readThemePalette(); drawTrendChart(); if (lastScheduleReport) drawScheduleHourlyCharts(lastScheduleReport); });
+  window.addEventListener('resize', () => { drawTrendChart(); if (lastScheduleReport) drawScheduleHourlyCharts(lastScheduleReport); });
 
   syncProviderUI(true);
   let restoredFromStorage = false;
@@ -4352,7 +4518,7 @@
     applyLanguage('en');
   }
 
-  let prevTs = null;
+  let prevTs = null, lastLiveReportUI = 0;
   function frame(ts) {
     if (prevTs === null) prevTs = ts;
     const realDt = clamp((ts - prevTs) / 1000, 0, 0.05);
@@ -4387,6 +4553,11 @@
     }
     scene.render(sim, realDt);
     if (ts - lastUIUpdate > 160) { lastUIUpdate = ts; refreshTelemetryUI(); drawTrendChart(); }
+    if (sim.config.scheduleEnabled && isPlaying && (ts - lastLiveReportUI > 900)) {
+      lastLiveReportUI = ts;
+      const wrap = document.getElementById('sched-report-wrap');
+      if (wrap && !wrap.classList.contains('hidden')) renderScheduleReport(sim.getScheduleReport());
+    }
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);

@@ -296,6 +296,43 @@ test('Separate hall button system isolates passenger calls from emergency cars u
   assert.ok(defEm.servedCount > 0 && defEm.travelMeters > 30, 'default separate-button usage should naturally dispatch EM1 for passengers pressing the EM button');
 });
 
+test('Rooftop Lounge floor (RF) is enabled by default, generates lounge traffic, is served by elevators, and can be toggled off', () => {
+  const sim = new simMod.ElevatorSimulation({
+    aboveFloors: 10, basementFloors: 2, floorHeight: 3.6,
+    elevatorCount: 3, emergencyElevatorCount: 1,
+    trafficPattern: 'lunch', arrivalRatePerMin: 0
+  }, 404);
+  sim.headless = true;
+
+  // Default includes RF on top of 1F..10F + B2..B1 = 13 total floors
+  assert.equal(sim.config.includeRooftop, true);
+  assert.equal(sim.totalFloors, 13);
+  const rfLvl = sim.totalFloors - 1;
+  assert.equal(sim.formatFloor(rfLvl), 'RF');
+  assert.equal(sim.formatFloor(rfLvl - 1), '10F');
+  assert.equal(sim.config.floorMeta[rfLvl].usage, 'rooftop');
+  assert.ok(sim.config.floorMeta[rfLvl].occupants > 0);
+
+  // Lunch pattern should naturally generate trips involving RF (rooftop lounge)
+  let rfTrips = 0;
+  for (let i = 0; i < 200; i++) {
+    const { from, to } = sim.sampleOriginDest();
+    if (from === rfLvl || to === rfLvl) rfTrips++;
+  }
+  assert.ok(rfTrips >= 5, `expected lunch traffic to visit RF rooftop lounge, got ${rfTrips}/200`);
+
+  // Passenger riding to RF completes trip cleanly
+  const p = sim.spawnPassenger(sim.groundIdx, rfLvl);
+  assert.ok(p && p.assignedCar !== null, 'RF trip must be assigned to an elevator');
+  for (let i = 0; i < 500; i++) sim.step(0.1);
+  assert.equal(sim.completedCount, 1, 'passenger riding to RF must complete trip');
+
+  // Toggling includeRooftop off removes RF cleanly
+  const noRoofSim = new simMod.ElevatorSimulation({ aboveFloors: 10, basementFloors: 2, includeRooftop: false }, 404);
+  assert.equal(noRoofSim.totalFloors, 12);
+  assert.equal(noRoofSim.formatFloor(noRoofSim.totalFloors - 1), '10F');
+});
+
 function createMockRes() {
   const headers = {};
   const res = {

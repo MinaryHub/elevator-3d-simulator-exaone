@@ -414,6 +414,13 @@
                 <div class="row-between"><span id="t-lbl-fh">Floor-to-Floor Height</span><span id="val-floor-h" class="mono" style="font-weight:600;">3.6m</span></div>
                 <input id="inp-floor-h" type="range" min="2.8" max="5.0" step="0.2" value="3.6" />
               </div>
+              <label class="row-between" style="cursor:pointer;padding-top:2px;">
+                <span id="t-lbl-rooftop" class="muted">Rooftop Lounge Floor (RF)</span>
+                <span style="display:inline-flex;align-items:center;gap:6px;">
+                  <span id="val-rooftop" class="mono" style="color:#22c55e;font-weight:600;">ON (RF)</span>
+                  <input id="chk-rooftop" type="checkbox" checked style="accent-color:#22c55e;width:15px;height:15px;cursor:pointer;" />
+                </span>
+              </label>
             </div>
           </div>
 
@@ -651,6 +658,7 @@
     restaurant:  { en: 'Cafeteria / Dining',ko: '식당·라운지',   defOcc: 50, hex: '#f97316', light: [0.95,0.87,0.78], dark: [0.35,0.24,0.18] },
     residential: { en: 'Residential',       ko: '주거·오피스텔', defOcc: 35, hex: '#6366f1', light: [0.87,0.87,0.95], dark: [0.24,0.24,0.36] },
     executive:   { en: 'Executive / VIP',   ko: '임원·VIP층',    defOcc: 15, hex: '#eab308', light: [0.95,0.91,0.78], dark: [0.35,0.31,0.19] },
+    rooftop:     { en: 'Rooftop Lounge',    ko: '옥상 휴게층',   defOcc: 25, hex: '#22c55e', light: [0.80,0.93,0.83], dark: [0.16,0.32,0.22] },
     mechanical:  { en: 'Mechanical / Refuge',ko: '기계·피난층',  defOcc: 0,  hex: '#475569', light: [0.58,0.61,0.65], dark: [0.14,0.16,0.20] }
   };
   const USAGE_KEYS = Object.keys(FLOOR_USAGES);
@@ -684,6 +692,7 @@
       lblAbove: 'Above-Ground Floors (1F ~ Top)', valAbove: (n, m) => `${n}F (${m}m)`,
       lblBase: 'Basement Floors (B1 ~ Bottom)', valBase: (n, m) => n > 0 ? `${n}F (-${m}m)` : 'None (0m)',
       lblFh: 'Floor-to-Floor Height',
+      lblRooftop: 'Rooftop Lounge Floor (RF)', valRooftop: on => on ? 'ON (RF)' : 'OFF',
       secFleet: 'Elevator Fleet & Emergency Cars',
       lblCount: 'Passenger Cars', lblEmCount: 'Emergency Cars',
       lblEmMode: 'Emergency Car Call System',
@@ -693,13 +702,13 @@
       secTraffic: 'Passenger Traffic Pattern',
       trM1: 'Morning Rush', trM2: 'Lobby/Parking → Work',
       trE1: 'Evening Rush', trE2: 'Upper → Lobby/Parking',
-      trL1: 'Lunch Peak', trL2: 'Cafeteria + Lobby',
+      trL1: 'Lunch Peak', trL2: 'Cafeteria + Rooftop + Lobby',
       trB1: 'Balanced', trB2: 'Population-Weighted',
       lblRate: 'Arrival Rate', valRate: n => `${n} pax/min`,
       secAlgo: 'Dispatch Algorithm', benchBtn: 'Benchmark All 6',
       benchTitle: '3-Min Seeded Benchmark Comparison', close: 'Close',
       activeTag: 'ACTIVE', emTag: 'EMERGENCY',
-      badgeBldg: (a, ah, b, bh) => `Above ${a}F (${ah}m) · Base ${b > 0 ? 'B' + b + ' (-' + bh + 'm)' : 'None'}`,
+      badgeBldg: (a, ah, b, bh, rf) => `Above ${a}F${rf ? '+RF' : ''} (${ah}m) · Base ${b > 0 ? 'B' + b + ' (-' + bh + 'm)' : 'None'}`,
       badgeAlgo: id => `Algo: ${id}`,
       badgePop: n => `Occupants: ${n.toLocaleString()}`,
       stateUp: 'Rising', stateDown: 'Descending', stateIdle: 'Idle', stateDoors: 'Boarding', stateRecall: '1F Fire Recall', stateRescue: 'RESCUE', stateStandby: 'EM Standby', stateEmReady: 'EM Separate Idle',
@@ -810,6 +819,7 @@
       lblAbove: '지상 층수 (1F ~ 최고층)', valAbove: (n, m) => `${n}층 (${m}m)`,
       lblBase: '지하 층수 (B1 ~ 최하층)', valBase: (n, m) => n > 0 ? `${n}층 (-${m}m)` : '없음 (0m)',
       lblFh: '층고 (Floor-to-Floor 높이)',
+      lblRooftop: '옥상 휴게층 (RF) 포함', valRooftop: on => on ? '포함 (RF)' : '미포함',
       secFleet: '엘리베이터 대수 · 비상용 엘리베이터',
       lblCount: '일반 승객용', lblEmCount: '비상용 엘베',
       lblEmMode: '비상용 호출 연동 (평상시)',
@@ -819,13 +829,13 @@
       secTraffic: '승객 교통 패턴 (용도·인원 반영)',
       trM1: '출근 러시', trM2: '로비·주차 → 오피스',
       trE1: '퇴근 러시', trE2: '상층 → 로비·주차',
-      trL1: '점심 피크', trL2: '식당층·로비 집중',
+      trL1: '점심 피크', trL2: '식당층·옥상휴게·로비 집중',
       trB1: '균등 분산', trB2: '상주인원 비례 이동',
       lblRate: '승객 발생 빈도', valRate: n => `분당 ${n}명`,
       secAlgo: '엘리베이터 배차 알고리즘', benchBtn: '6종 동일조건 벤치마크',
       benchTitle: '동일 승객 시드 3분 시뮬레이션 비교', close: '닫기',
       activeTag: '활성', emTag: '비상용',
-      badgeBldg: (a, ah, b, bh) => `지상 ${a}F (${ah}m) · 지하 ${b > 0 ? 'B' + b + ' (-' + bh + 'm)' : '없음'}`,
+      badgeBldg: (a, ah, b, bh, rf) => `지상 ${a}F${rf ? '+RF' : ''} (${ah}m) · 지하 ${b > 0 ? 'B' + b + ' (-' + bh + 'm)' : '없음'}`,
       badgeAlgo: id => `알고리즘: ${id}`,
       badgePop: n => `상주인원: ${n.toLocaleString()}명`,
       stateUp: '상승중', stateDown: '하강중', stateIdle: '대기', stateDoors: '승하차', stateRecall: '1F 화재복귀', stateRescue: '비상구조', stateStandby: '비상대기', stateEmReady: '독립 대기',
@@ -933,18 +943,20 @@
     doorDwellScale: 0.88, idleParkingRatios: [0.0, 0.35, 0.7], rebalanceIdle: true
   };
 
-  function buildDefaultFloorMeta(aboveFloors, basementFloors, template = 'office', existingByRel = null) {
-    const total = aboveFloors + basementFloors;
+  function buildDefaultFloorMeta(aboveFloors, basementFloors, template = 'office', existingByRel = null, includeRooftop = true) {
+    const roofN = includeRooftop ? 1 : 0;
+    const total = aboveFloors + basementFloors + roofN;
     const g = basementFloors;
     const meta = [];
     for (let lvl = 0; lvl < total; lvl++) {
-      const rel = lvl - g; // <0 basement, 0 = 1F, >0 above
+      const rel = lvl - g; // <0 basement, 0 = 1F, 1..aboveFloors-1 = above, aboveFloors = RF
       if (existingByRel && existingByRel.has(rel)) {
         meta.push({ ...existingByRel.get(rel) });
         continue;
       }
       let usage = 'office';
-      if (rel < 0) usage = 'parking';
+      if (includeRooftop && rel === aboveFloors) usage = 'rooftop';
+      else if (rel < 0) usage = 'parking';
       else if (rel === 0) usage = 'lobby';
       else if (template === 'hospital') {
         if (rel === 1 || rel === 2) usage = 'retail';
@@ -996,7 +1008,7 @@
   class ElevatorSimulation {
     constructor(config, seed = 42) {
       this.config = {
-        aboveFloors: 15, basementFloors: 3, floorHeight: 3.6,
+        aboveFloors: 15, basementFloors: 3, includeRooftop: true, floorHeight: 3.6,
         elevatorCount: 4, emergencyElevatorCount: 1, emergencyNormalMode: 'separate',
         emergencyCallRatio: 15,
         emergencyActive: false, buildingTemplate: 'office',
@@ -1011,10 +1023,16 @@
       this.reset();
     }
 
-    get totalFloors() { return this.config.aboveFloors + this.config.basementFloors; }
+    get rooftopCount() { return this.config.includeRooftop ? 1 : 0; }
+    get totalFloors() { return this.config.aboveFloors + this.config.basementFloors + this.rooftopCount; }
     get groundIdx() { return this.config.basementFloors; }
     get totalCars() { return this.config.elevatorCount + this.config.emergencyElevatorCount; }
-    formatFloor(lvl) { const rel = lvl - this.groundIdx; return rel >= 0 ? `${rel + 1}F` : `B${-rel}`; }
+    isRooftopLevel(lvl) { return Boolean(this.config.includeRooftop) && lvl === this.totalFloors - 1; }
+    formatFloor(lvl) {
+      if (this.isRooftopLevel(lvl)) return 'RF';
+      const rel = lvl - this.groundIdx;
+      return rel >= 0 ? `${rel + 1}F` : `B${-rel}`;
+    }
     levelToY(lvl) { return (lvl - this.groundIdx) * this.config.floorHeight; }
     getTotalOccupants() { return this.config.floorMeta.reduce((s, f) => s + (Number(f.occupants) || 0), 0); }
 
@@ -1025,7 +1043,8 @@
       }
       this.config.floorMeta = buildDefaultFloorMeta(
         this.config.aboveFloors, this.config.basementFloors,
-        this.config.buildingTemplate, preserveFloorEdits ? existingByRel : null
+        this.config.buildingTemplate, preserveFloorEdits ? existingByRel : null,
+        Boolean(this.config.includeRooftop)
       );
       this._prevGroundIdx = this.groundIdx;
 
@@ -1275,11 +1294,13 @@
       const pickOccupiedUpper = () => this.pickWeightedFloor((lvl, m) => {
         if (!this.isFloorServed(lvl)) return 0;
         if (m.usage === 'mechanical' || m.usage === 'lobby' || m.usage === 'parking') return 0;
+        if (m.usage === 'rooftop') return Math.max(2, m.occupants * 0.35);
         return Math.max(2, m.occupants);
       });
       const pickDiningOrEntry = () => this.pickWeightedFloor((lvl, m) => {
         if (!this.isFloorServed(lvl)) return 0;
         if (m.usage === 'restaurant') return 90 + m.occupants;
+        if (m.usage === 'rooftop') return 50 + m.occupants;
         if (m.usage === 'lobby') return 55;
         if (m.usage === 'retail') return 35;
         return 0;
@@ -1288,6 +1309,7 @@
         if (!this.isFloorServed(lvl)) return 0;
         if (m.usage === 'mechanical') return 0;
         if (m.usage === 'lobby') return 30 + m.occupants * 0.5;
+        if (m.usage === 'rooftop') return 18 + m.occupants;
         return Math.max(3, m.occupants);
       });
 
@@ -1843,7 +1865,7 @@
   function runHeadlessBenchmark(baseConfig, algo, aiPolicy, durationSec = 180, seed = 202611, zoneScheme = 'keep') {
     const clonedFloorMeta = baseConfig.floorMeta.map(f => ({ ...f }));
     const clonedCars = baseConfig.carConfigs.map(c => ({ ...c, allowedFloors: new Set(c.allowedFloors) }));
-    const totalFloors = baseConfig.aboveFloors + baseConfig.basementFloors;
+    const totalFloors = baseConfig.aboveFloors + baseConfig.basementFloors + (baseConfig.includeRooftop ? 1 : 0);
     if (zoneScheme && zoneScheme !== 'keep') {
       applyZoneSchemeToConfigs(clonedCars, zoneScheme, totalFloors, baseConfig.basementFloors);
     }
@@ -2019,7 +2041,7 @@
 
     fitPreset(preset, sim) {
       if (this.followCarIdx !== null) { this.followCarIdx = null; this.onFollowClear?.(); }
-      const aboveH = sim.config.aboveFloors * sim.config.floorHeight;
+      const aboveH = (sim.config.aboveFloors + sim.rooftopCount) * sim.config.floorHeight;
       const baseH = sim.config.basementFloors * sim.config.floorHeight;
       const totalH = aboveH + baseH, midY = (aboveH - baseH) * 0.5, bankW = sim.elevators.length * 3.2;
       if (preset === 'overview') this.camTarget = { ...this.camTarget, yaw: 0.44, pitch: 0.20, targetX: 0, targetY: midY + 1.5, targetZ: 0, dist: Math.max(46, totalH * 1.62, bankW * 2.3) };
@@ -2049,8 +2071,8 @@
 
     render(sim, realDt) {
       const { w, h, dpr } = this.resize(), pal = this.palette;
-      const fh = sim.config.floorHeight, aboveN = sim.config.aboveFloors, baseN = sim.config.basementFloors;
-      const aboveH = aboveN * fh, baseH = baseN * fh, nCars = sim.elevators.length;
+      const fh = sim.config.floorHeight, aboveN = sim.config.aboveFloors, roofN = sim.rooftopCount, baseN = sim.config.basementFloors;
+      const enclosedAboveH = aboveN * fh, aboveH = (aboveN + roofN) * fh, baseH = baseN * fh, nCars = sim.elevators.length;
       const shaftPitch = 3.2, bankW = nCars * shaftPitch, bldgW = Math.max(18, bankW + 9.0), bldgD = 11.5, shaftZ = 1.4;
       const carX = i => (i - (nCars - 1) / 2) * shaftPitch;
 
@@ -2114,11 +2136,11 @@
 
         // Floor Slabs colored by Floor Usage
         for (let lvl = 0; lvl < sim.totalFloors; lvl++) {
-          const y = sim.levelToY(lvl), isLobby = lvl === sim.groundIdx;
+          const y = sim.levelToY(lvl), isLobby = lvl === sim.groundIdx, isRoof = sim.isRooftopLevel(lvl);
           const fm = sim.config.floorMeta[lvl] || { usage: 'office', occupants: 50 };
           const uDef = FLOOR_USAGES[fm.usage] || FLOOR_USAGES.office;
           const slabCol = pal.isLight ? uDef.light : uDef.dark;
-          const st = isLobby ? 0.38 : 0.24;
+          const st = (isLobby || isRoof) ? 0.36 : 0.24;
 
           this.drawBox(vp, 0, y - st*0.5, -2.5, bldgW, st, 5.4, slabCol, 0);
           this.drawBox(vp, 0, y - st*0.5, 4.4, bldgW, st, 3.2, slabCol, isLobby ? 0.08 : 0);
@@ -2127,7 +2149,7 @@
             this.drawBox(vp, -(bankW*0.5 + wingW*0.5), y - st*0.5, shaftZ, wingW, st, 2.8, slabCol, 0);
             this.drawBox(vp,  (bankW*0.5 + wingW*0.5), y - st*0.5, shaftZ, wingW, st, 2.8, slabCol, 0);
           }
-          // Subtle usage color strip along left/right slab edge
+          // Subtle usage color strip along left slab edge
           const hex = uDef.hex;
           const edgeRgb = [parseInt(hex.slice(1,3),16)/255, parseInt(hex.slice(3,5),16)/255, parseInt(hex.slice(5,7),16)/255];
           this.drawBox(vp, -bldgW*0.5 - 0.05, y + 0.06, 4.4, 0.14, 0.22, 3.2, edgeRgb, 0.55);
@@ -2137,14 +2159,53 @@
             this.drawBox(vp, 0, y + fh*0.48, -4.7, bldgW - 0.8, fh*0.75, 0.3, [0.22, 0.25, 0.30], 0);
           }
           if (isLobby) this.drawBox(vp, 0, y + fh*0.85, 5.9, bldgW*0.72, 0.22, 1.5, [0.16, 0.58, 0.82], 0.15);
+
+          // Rooftop Lounge (RF): Open-air garden lawns, warm timber deck, benches, planters/trees & perimeter parapet
+          if (isRoof) {
+            const grassCol = pal.isLight ? [0.22, 0.68, 0.34] : [0.15, 0.52, 0.27];
+            const deckCol = pal.isLight ? [0.64, 0.45, 0.28] : [0.46, 0.32, 0.20];
+            const treeCol = pal.isLight ? [0.14, 0.56, 0.25] : [0.12, 0.48, 0.22];
+            const trunkCol = [0.42, 0.28, 0.18];
+            const railCol = pal.column;
+            // Front lounge timber promenade deck
+            this.drawBox(vp, 0, y + 0.05, 4.45, bldgW - 1.2, 0.10, 2.4, deckCol, 0.06);
+            // Left & right rooftop garden lawn wings + planters/trees + lounge benches
+            if (wingW > 1.2) {
+              for (const side of [-1, 1]) {
+                const wx = side * (bankW * 0.5 + wingW * 0.5);
+                const gw = Math.max(1.4, wingW - 0.9);
+                this.drawBox(vp, wx, y + 0.06, -1.6, gw, 0.12, 5.6, grassCol, 0.08);
+                // Lounge bench near front deck
+                this.drawBox(vp, wx, y + 0.36, 4.35, Math.min(2.2, gw * 0.72), 0.14, 0.56, [0.74, 0.54, 0.34], 0.05);
+                this.drawBox(vp, wx, y + 0.18, 4.35, Math.min(1.8, gw * 0.58), 0.22, 0.38, [0.28, 0.32, 0.38], 0);
+                // Stylized rooftop garden trees
+                for (const tz of [-3.2, -0.4]) {
+                  this.drawBox(vp, wx, y + 0.45, tz, 0.24, 0.75, 0.24, trunkCol, 0);
+                  this.drawBox(vp, wx, y + 1.18, tz, 1.15, 0.95, 1.15, treeCol, 0.12);
+                }
+              }
+            }
+            // Back & side safety parapet railings
+            this.drawBox(vp, 0, y + 0.58, -5.05, bldgW, 1.15, 0.22, railCol, 0);
+            this.drawBox(vp, -bldgW*0.5 + 0.12, y + 0.58, 0.4, 0.22, 1.15, bldgD, railCol, 0);
+            this.drawBox(vp,  bldgW*0.5 - 0.12, y + 0.58, 0.4, 0.22, 1.15, bldgD, railCol, 0);
+          }
         }
 
         const machineH = Math.max(3.2, fh * 0.95);
-        this.drawBox(vp, 0, aboveH + 0.18, -0.2, bldgW + 0.6, 0.36, bldgD + 0.8, pal.column, 0);
+        if (roofN > 0) {
+          // Elevator penthouse core rising through RF to support rooftop landing + machine room on top
+          this.drawBox(vp, 0, enclosedAboveH + fh*0.5, shaftZ - 1.55, bankW + 2.2, fh, 0.4, pal.backWall, 0);
+          this.drawBox(vp, -(bankW*0.5 + 1.0), enclosedAboveH + fh*0.5, shaftZ - 0.1, 0.35, fh, 3.2, pal.column, 0);
+          this.drawBox(vp,  (bankW*0.5 + 1.0), enclosedAboveH + fh*0.5, shaftZ - 0.1, 0.35, fh, 3.2, pal.column, 0);
+          this.drawBox(vp, 0, aboveH + 0.18, shaftZ - 0.3, bankW + 2.6, 0.36, 4.4, pal.column, 0);
+        } else {
+          this.drawBox(vp, 0, aboveH + 0.18, -0.2, bldgW + 0.6, 0.36, bldgD + 0.8, pal.column, 0);
+        }
         this.drawBox(vp, 0, aboveH + 0.36 + machineH*0.5, shaftZ - 0.5, bankW + 2.2, machineH, 4.6, pal.slabBase, 0);
         this.drawBox(vp, 0, aboveH + 0.36 + machineH + 0.12, shaftZ - 0.5, bankW + 2.6, 0.24, 5.0, pal.column, 0);
 
-        const fullH = aboveH + baseH, fullMidY = (aboveH - baseH) * 0.5;
+        const fullH = enclosedAboveH + baseH, fullMidY = (enclosedAboveH - baseH) * 0.5;
         this.drawBox(vp, 0, fullMidY, -5.1, bldgW, fullH, 0.35, pal.backWall, 0);
         for (const cx of [-bldgW*0.5 + 0.35, bldgW*0.5 - 0.35]) {
           for (const cz of [-4.9, 5.7]) this.drawBox(vp, cx, fullMidY, cz, 0.55, fullH, 0.55, pal.column, 0);
@@ -2242,8 +2303,8 @@
           this.drawBox(vp, carX(i), fullMidY, shaftZ + 1.32, 2.55, fullH, 0.05, tint, 0.12);
         }
         if (aboveH > 0) {
-          this.drawBox(vp, -bldgW*0.5, aboveH*0.5, 0.4, 0.08, aboveH, bldgD, pal.glassTint, 0.08);
-          this.drawBox(vp,  bldgW*0.5, aboveH*0.5, 0.4, 0.08, aboveH, bldgD, pal.glassTint, 0.08);
+          this.drawBox(vp, -bldgW*0.5, enclosedAboveH*0.5, 0.4, 0.08, enclosedAboveH, bldgD, pal.glassTint, 0.08);
+          this.drawBox(vp,  bldgW*0.5, enclosedAboveH*0.5, 0.4, 0.08, enclosedAboveH, bldgD, pal.glassTint, 0.08);
         }
         gl.depthMask(true); gl.disable(gl.BLEND);
       }
@@ -2277,14 +2338,14 @@
         const y = sim.levelToY(lvl) + geo.fh * 0.45;
         const fm = sim.config.floorMeta[lvl] || { usage: 'office', occupants: 0 };
         const uDef = FLOOR_USAGES[fm.usage] || FLOOR_USAGES.office;
-        if (lvl === 0 || lvl === sim.groundIdx || lvl === sim.totalFloors - 1 || fm.usage === 'mechanical' || fm.usage === 'restaurant' || (lvl % labelStep === 0)) {
+        if (lvl === 0 || lvl === sim.groundIdx || lvl === sim.totalFloors - 1 || fm.usage === 'mechanical' || fm.usage === 'restaurant' || fm.usage === 'rooftop' || (lvl % labelStep === 0)) {
           const pt = Mat4.project(vp, -geo.bldgW*0.5 - 1.4, y, 4.4, w, h);
           if (pt && pt.x > -40 && pt.x < w + 40 && pt.y > 16 && pt.y < h - 16) {
             // Usage dot beside floor label
             ctx.fillStyle = uDef.hex;
             ctx.beginPath(); ctx.arc(pt.x + 6, pt.y, 3.2, 0, Math.PI * 2); ctx.fill();
             ctx.textAlign = 'right';
-            ctx.fillStyle = lvl === sim.groundIdx ? '#f59e0b' : lvl < sim.groundIdx ? '#94a3b8' : pal.hudText;
+            ctx.fillStyle = sim.isRooftopLevel(lvl) ? '#22c55e' : lvl === sim.groundIdx ? '#f59e0b' : lvl < sim.groundIdx ? '#94a3b8' : pal.hudText;
             ctx.fillText(sim.formatFloor(lvl), pt.x - 1, pt.y);
           }
         }
@@ -2328,22 +2389,22 @@
   /* =========================================================
      4. APPLICATION STATE, CAR/FLOOR EDITORS, EXAONE AI & EVENTS
      ========================================================= */
-  const STORAGE_KEY = 'elevator_3d_sim_v4';
+  const STORAGE_KEY = 'elevator_3d_sim_v5';
   const SCENARIOS = {
     office30: {
-      nameKey: 'scenOffice', aboveFloors: 30, basementFloors: 6, floorHeight: 3.8,
+      nameKey: 'scenOffice', aboveFloors: 30, basementFloors: 6, includeRooftop: true, floorHeight: 3.8,
       elevatorCount: 6, emergencyElevatorCount: 2, emergencyNormalMode: 'separate', emergencyCallRatio: 15,
       buildingTemplate: 'office', maxSpeed: 5.1, capacity: 16,
       trafficPattern: 'morning', arrivalRatePerMin: 60, algorithm: 'DCS', zoneScheme: 'low_high'
     },
     mixed24: {
-      nameKey: 'scenMixed', aboveFloors: 24, basementFloors: 5, floorHeight: 3.6,
+      nameKey: 'scenMixed', aboveFloors: 24, basementFloors: 5, includeRooftop: true, floorHeight: 3.6,
       elevatorCount: 5, emergencyElevatorCount: 1, emergencyNormalMode: 'separate', emergencyCallRatio: 15,
       buildingTemplate: 'mixed', maxSpeed: 4.5, capacity: 14,
       trafficPattern: 'lunch', arrivalRatePerMin: 48, algorithm: 'LOOK', zoneScheme: 'odd_even'
     },
     hospital14: {
-      nameKey: 'scenHosp', aboveFloors: 14, basementFloors: 3, floorHeight: 4.0,
+      nameKey: 'scenHosp', aboveFloors: 14, basementFloors: 3, includeRooftop: true, floorHeight: 4.0,
       elevatorCount: 4, emergencyElevatorCount: 2, emergencyNormalMode: 'separate', emergencyCallRatio: 25,
       buildingTemplate: 'hospital', maxSpeed: 3.3, capacity: 16,
       trafficPattern: 'balanced', arrivalRatePerMin: 42, algorithm: 'NEAREST', zoneScheme: 'all'
@@ -2351,7 +2412,7 @@
   };
 
   let sim = new ElevatorSimulation({
-    aboveFloors: 15, basementFloors: 3, floorHeight: 3.6,
+    aboveFloors: 15, basementFloors: 3, includeRooftop: true, floorHeight: 3.6,
     elevatorCount: 4, emergencyElevatorCount: 1, emergencyNormalMode: 'separate',
     emergencyCallRatio: 15,
     emergencyActive: false, buildingTemplate: 'office',
@@ -2377,12 +2438,13 @@
 
   function serializeState() {
     return {
-      version: 4,
+      version: 5,
       lang: currentLang,
       theme: document.documentElement.classList.contains('light') ? 'light' : 'dark',
       config: {
         aboveFloors: sim.config.aboveFloors,
         basementFloors: sim.config.basementFloors,
+        includeRooftop: Boolean(sim.config.includeRooftop),
         floorHeight: sim.config.floorHeight,
         elevatorCount: sim.config.elevatorCount,
         emergencyElevatorCount: sim.config.emergencyElevatorCount,
@@ -2416,6 +2478,8 @@
     const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = String(v); };
     setVal('inp-above', sim.config.aboveFloors);
     setVal('inp-basement', sim.config.basementFloors);
+    const rfChk = document.getElementById('chk-rooftop');
+    if (rfChk) rfChk.checked = Boolean(sim.config.includeRooftop);
     setVal('inp-floor-h', sim.config.floorHeight);
     setVal('inp-elev-count', sim.config.elevatorCount);
     setVal('inp-em-count', sim.config.emergencyElevatorCount);
@@ -2431,6 +2495,7 @@
     const c = data.config;
     sim.config.aboveFloors = clamp(Number(c.aboveFloors) || 15, 3, 36);
     sim.config.basementFloors = clamp(Number(c.basementFloors ?? 3), 0, 8);
+    sim.config.includeRooftop = c.includeRooftop !== undefined ? Boolean(c.includeRooftop) : true;
     sim.config.floorHeight = clamp(Number(c.floorHeight) || 3.6, 2.8, 5.0);
     sim.config.elevatorCount = clamp(Number(c.elevatorCount) || 4, 1, 8);
     sim.config.emergencyElevatorCount = clamp(Number(c.emergencyElevatorCount ?? 1), 0, 2);
@@ -2445,7 +2510,7 @@
     if (c.aiPolicy) sim.config.aiPolicy = sanitizePolicy(c.aiPolicy);
     sim.config.emergencyActive = false;
 
-    const expectedFloors = sim.config.aboveFloors + sim.config.basementFloors;
+    const expectedFloors = sim.config.aboveFloors + sim.config.basementFloors + (sim.config.includeRooftop ? 1 : 0);
     if (Array.isArray(c.floorMeta) && c.floorMeta.length === expectedFloors) {
       sim.config.floorMeta = c.floorMeta.map(f => ({
         usage: FLOOR_USAGES[f.usage] ? f.usage : 'office',
@@ -2663,7 +2728,7 @@
     setText('t-tab-config', t.tabConfig); setText('t-tab-zones', t.tabZones);
     setText('t-tab-exaone', t.tabExaone); setText('t-tab-heatmap', t.tabHeatmap);
     setText('t-sec-bldg', t.secBldg); setText('t-lbl-above', t.lblAbove);
-    setText('t-lbl-base', t.lblBase); setText('t-lbl-fh', t.lblFh);
+    setText('t-lbl-base', t.lblBase); setText('t-lbl-fh', t.lblFh); setText('t-lbl-rooftop', t.lblRooftop);
     setText('t-sec-fleet', t.secFleet); setText('t-lbl-count', t.lblCount);
     setText('t-lbl-em-count', t.lblEmCount); setText('t-lbl-em-mode', t.lblEmMode);
     const emSel = document.getElementById('sel-em-mode');
@@ -2777,11 +2842,12 @@
 
   function updateHeaderBadges() {
     const t = T();
-    const aboveH = (sim.config.aboveFloors * sim.config.floorHeight).toFixed(1);
+    const aboveFloorsTotal = sim.config.aboveFloors + sim.rooftopCount;
+    const aboveH = (aboveFloorsTotal * sim.config.floorHeight).toFixed(1);
     const baseH = (sim.config.basementFloors * sim.config.floorHeight).toFixed(1);
-    const totalH = ((sim.config.aboveFloors + sim.config.basementFloors) * sim.config.floorHeight).toFixed(1);
+    const totalH = ((aboveFloorsTotal + sim.config.basementFloors) * sim.config.floorHeight).toFixed(1);
     const totalOcc = sim.getTotalOccupants();
-    document.getElementById('badge-building').textContent = t.badgeBldg(sim.config.aboveFloors, aboveH, sim.config.basementFloors, baseH);
+    document.getElementById('badge-building').textContent = t.badgeBldg(sim.config.aboveFloors, aboveH, sim.config.basementFloors, baseH, Boolean(sim.config.includeRooftop));
     document.getElementById('badge-algo').textContent = t.badgeAlgo(sim.config.algorithm);
     document.getElementById('badge-pop').textContent = t.badgePop(totalOcc);
     updateEmergencyBadge();
@@ -2789,9 +2855,16 @@
     emBtn.setAttribute('data-active', String(sim.config.emergencyActive));
     emBtn.textContent = sim.config.emergencyActive ? t.emBtnOn : t.emBtnOff;
 
-    document.getElementById('val-above').textContent = t.valAbove(sim.config.aboveFloors, aboveH);
+    document.getElementById('val-above').textContent = t.valAbove(sim.config.aboveFloors, (sim.config.aboveFloors * sim.config.floorHeight).toFixed(1));
     document.getElementById('val-basement').textContent = t.valBase(sim.config.basementFloors, baseH);
     document.getElementById('val-floor-h').textContent = `${sim.config.floorHeight.toFixed(1)}m`;
+    const rfValEl = document.getElementById('val-rooftop');
+    if (rfValEl) {
+      rfValEl.textContent = t.valRooftop(Boolean(sim.config.includeRooftop));
+      rfValEl.style.color = sim.config.includeRooftop ? '#22c55e' : 'var(--muted)';
+    }
+    const rfChk = document.getElementById('chk-rooftop');
+    if (rfChk) rfChk.checked = Boolean(sim.config.includeRooftop);
     document.getElementById('total-height-label').textContent = t.totalH(totalH);
     document.getElementById('val-elev-count').textContent = String(sim.config.elevatorCount);
     document.getElementById('val-em-count').textContent = String(sim.config.emergencyElevatorCount);
@@ -3012,9 +3085,9 @@
     topFloors.sort((a, b) => (b.up + b.down) - (a.up + a.down));
     return {
       building: {
-        aboveFloors: sim.config.aboveFloors, basementFloors: sim.config.basementFloors,
+        aboveFloors: sim.config.aboveFloors, basementFloors: sim.config.basementFloors, includeRooftop: Boolean(sim.config.includeRooftop),
         floorHeightMeters: sim.config.floorHeight,
-        totalVerticalMeters: Number(((sim.config.aboveFloors + sim.config.basementFloors) * sim.config.floorHeight).toFixed(1)),
+        totalVerticalMeters: Number((sim.totalFloors * sim.config.floorHeight).toFixed(1)),
         totalOccupants: sim.getTotalOccupants(),
         passengerCars: sim.config.elevatorCount, emergencyCars: sim.config.emergencyElevatorCount,
         emergencyNormalMode: sim.config.emergencyNormalMode,
@@ -3353,6 +3426,7 @@
       if (!sc) return;
       sim.config.aboveFloors = sc.aboveFloors;
       sim.config.basementFloors = sc.basementFloors;
+      sim.config.includeRooftop = sc.includeRooftop !== false;
       sim.config.floorHeight = sc.floorHeight;
       sim.config.elevatorCount = sc.elevatorCount;
       sim.config.emergencyElevatorCount = sc.emergencyElevatorCount;
@@ -3412,6 +3486,7 @@
   document.getElementById('inp-above').addEventListener('input', e => { sim.config.aboveFloors = Number(e.target.value); rebuildBuilding(true, true); saveStateToStorage(); });
   document.getElementById('inp-basement').addEventListener('input', e => { sim.config.basementFloors = Number(e.target.value); rebuildBuilding(true, true); saveStateToStorage(); });
   document.getElementById('inp-floor-h').addEventListener('input', e => { sim.config.floorHeight = Number(e.target.value); updateHeaderBadges(); scene.fitPreset('overview', sim); saveStateToStorage(); });
+  document.getElementById('chk-rooftop')?.addEventListener('change', e => { sim.config.includeRooftop = e.target.checked; rebuildBuilding(true, true); saveStateToStorage(); });
   document.getElementById('inp-elev-count').addEventListener('input', e => { sim.config.elevatorCount = Number(e.target.value); rebuildBuilding(true, true); saveStateToStorage(); });
   document.getElementById('inp-em-count').addEventListener('input', e => { sim.config.emergencyElevatorCount = Number(e.target.value); rebuildBuilding(true, true); saveStateToStorage(); });
   document.getElementById('sel-em-mode').addEventListener('change', e => {

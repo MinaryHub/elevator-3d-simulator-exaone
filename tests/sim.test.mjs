@@ -334,27 +334,29 @@ test('Rooftop Lounge floor (RF) is enabled by default, generates lounge traffic,
   assert.equal(noRoofSim.formatFloor(noRoofSim.totalFloors - 1), '10F');
 });
 
-test('Auto-Schedule automatically applies morning/lunch/evening/weekend events and compiles 1-day & 1-week statistics', () => {
+test('Auto-Schedule scales traffic realistically to building occupants (including 193-occ small building) and compiles 24h statistics', () => {
   // 1. Verify time-of-day & weekend schedule transitions (Day 1 starts at 07:00 Mon)
-  const sMorning = simMod.getScheduleStateAt(0, 'office');           // D1 Mon 07:00
-  const sLunch = simMod.getScheduleStateAt(4.5 * 3600, 'office');    // D1 Mon 11:30
-  const sEvening = simMod.getScheduleStateAt(10.5 * 3600, 'office'); // D1 Mon 17:30
-  const sNight = simMod.getScheduleStateAt(16 * 3600, 'office');     // D1 Mon 23:00
-  const sSat = simMod.getScheduleStateAt(5 * 86400 + 3600, 'office');// D6 Sat 08:00
+  const sMorning = simMod.getScheduleStateAt(0, 'office', 845);            // D1 Mon 07:00
+  const sMorningPeak = simMod.getScheduleStateAt(1.25 * 3600, 'office', 845); // D1 Mon 08:15
+  const sLunch = simMod.getScheduleStateAt(4.5 * 3600, 'office', 845);     // D1 Mon 11:30
+  const sEvening = simMod.getScheduleStateAt(10.5 * 3600, 'office', 845);  // D1 Mon 17:30
+  const sNight = simMod.getScheduleStateAt(16 * 3600, 'office', 845);      // D1 Mon 23:00
+  const sSat = simMod.getScheduleStateAt(5 * 86400 + 1.25 * 3600, 'office', 845); // D6 Sat 08:15
   assert.equal(sMorning.slotKey, 'morning');
   assert.equal(sMorning.pattern, 'morning');
+  assert.ok(sMorningPeak.ratePerMin > sMorning.ratePerMin * 2, 'bell curve peak at 08:15 must exceed 07:00 edge');
   assert.equal(sLunch.slotKey, 'lunch');
   assert.equal(sLunch.pattern, 'lunch');
   assert.equal(sEvening.slotKey, 'evening');
   assert.equal(sEvening.pattern, 'evening');
   assert.equal(sNight.slotKey, 'night');
   assert.equal(sSat.isWeekend, true);
-  assert.ok(sSat.rateMult < sMorning.rateMult * 0.5, 'office weekend rate must be significantly lower than weekday rush');
+  assert.ok(sSat.ratePerMin < sMorningPeak.ratePerMin * 0.4, 'office weekend rate must be significantly lower than weekday rush');
 
-  // 2. Run a full 1-day (24h) auto-schedule simulation with stepFast
+  // 2. Default 15F+RF/B3 (~845 occupants) 24h simulation -> ~4,430 trips/day (~5.25x occupants)
   const baseSim = new simMod.ElevatorSimulation({
     aboveFloors: 15, basementFloors: 3, includeRooftop: true,
-    elevatorCount: 4, emergencyElevatorCount: 1, arrivalRatePerMin: 24, algorithm: 'LOOK'
+    elevatorCount: 4, emergencyElevatorCount: 1, algorithm: 'LOOK'
   }, 42);
   const t0 = Date.now();
   const dayRunner = simMod.createScheduleSim(baseSim.config, 1, 202612);
@@ -363,15 +365,32 @@ test('Auto-Schedule automatically applies morning/lunch/evening/weekend events a
   const rep = dayRunner.getScheduleReport();
 
   assert.equal(rep.days, 1);
-  assert.ok(rep.totalServed > 5000, `expected >5,000 served pax in 24h, got ${rep.totalServed}`);
+  assert.ok(rep.totalServed > 3500 && rep.totalServed < 5500, `expected ~4,430 served pax for 845 occupants, got ${rep.totalServed}`);
   assert.ok(rep.emServed > 100, `expected EM car to serve passengers over 24h, got ${rep.emServed}`);
   assert.equal(rep.hours.length, 24);
   assert.equal(rep.slots.length, 7);
   const byKey = Object.fromEntries(rep.slots.map(s => [s.key, s]));
-  assert.ok(byKey.morning.served > 500 && byKey.lunch.served > 400 && byKey.evening.served > 500, 'morning, lunch, evening slots must all accumulate traffic');
+  assert.ok(byKey.morning.served > 600 && byKey.lunch.served > 900 && byKey.evening.served > 600, 'morning, lunch, evening slots must match occupant scale');
+  assert.ok(rep.avgWait < 35, `normal 845-occ office with 4 cars should have healthy avg wait (<35s), got ${rep.avgWait.toFixed(1)}s`);
   assert.ok(rep.totalEnergyKwh > 1, '24h total energy should exceed 1 kWh');
   assert.ok(rep.topFloors.length > 0, 'topFloors should be populated');
   assert.ok(elapsedMs < 5000, `24h fast simulation should complete rapidly (took ${elapsedMs}ms)`);
+
+  // 3. Small 193-occupant 11F+RF/B4 2-car building -> realistic ~1,000 trips/day and NO late-night wait spike!
+  const smallSim = new simMod.ElevatorSimulation({
+    aboveFloors: 11, basementFloors: 4, includeRooftop: true,
+    elevatorCount: 2, emergencyElevatorCount: 1, algorithm: 'LOOK'
+  }, 99);
+  // Scale floor occupants down to 193 total
+  const rawOcc = smallSim.getTotalOccupants();
+  smallSim.config.floorMeta.forEach(fm => { fm.occupants = Math.round(fm.occupants * (193 / rawOcc)); });
+  const smallRunner = simMod.createScheduleSim(smallSim.config, 1, 202612);
+  while (!smallRunner.scheduleDone) smallRunner.stepFast(0.25);
+  const smallRep = smallRunner.getScheduleReport();
+  const smallByKey = Object.fromEntries(smallRep.slots.map(s => [s.key, s]));
+  assert.ok(smallRep.totalServed > 700 && smallRep.totalServed < 1400, `193-occ building should have ~1,000 trips/day, got ${smallRep.totalServed}`);
+  assert.ok(smallByKey.evening.avgWait < 45, `193-occ evening rush wait should be realistic (<45s), got ${smallByKey.evening.avgWait.toFixed(1)}s`);
+  assert.ok(smallByKey.overtime.avgWait < 35 && smallByKey.night.avgWait < 35, `193-occ overtime/night wait must stay calm (<35s), got overtime=${smallByKey.overtime.avgWait.toFixed(1)}s night=${smallByKey.night.avgWait.toFixed(1)}s`);
 });
 
 function createMockRes() {

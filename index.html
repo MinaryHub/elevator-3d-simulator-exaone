@@ -2807,7 +2807,8 @@
   /* =========================================================
      4. APPLICATION STATE, CAR/FLOOR EDITORS, EXAONE AI & EVENTS
      ========================================================= */
-  const STORAGE_KEY = 'elevator_3d_sim_v5';
+  const STORAGE_KEY = 'elevator_3d_sim_state';
+  const LEGACY_STORAGE_KEYS = ['elevator_3d_sim_v5', 'elevator_3d_sim_v4', 'elevator_3d_sim_v3', 'elevator_3d_sim_v2'];
   const SCENARIOS = {
     office30: {
       nameKey: 'scenOffice', aboveFloors: 30, basementFloors: 6, includeRooftop: true, floorHeight: 3.8,
@@ -2848,17 +2849,29 @@
     document.getElementById('exaone-url').value = 'https://api.exaone.ai/v1/chat/completions';
   }
 
-  let isPlaying = true, simSpeed = 1.0, trendHistory = [], trendMarkers = [];
+  let isPlaying = true, simSpeed = 1.0, activeTab = 'config', trendHistory = [], trendMarkers = [];
   let lastTrendSample = -1, lastUIUpdate = 0, pendingPolicy = null, pendingZoneScheme = 'keep', previousConfigSnapshot = null;
   let lastOptResult = null;
   const compareHistory = {};
   const expandedCarIds = new Set();
 
   function serializeState() {
+    const callTypeEl = document.getElementById('call-type');
+    const modelEl = document.getElementById('exaone-model');
+    const effortEl = document.getElementById('exaone-effort');
     return {
-      version: 5,
+      version: 6,
       lang: currentLang,
       theme: document.documentElement.classList.contains('light') ? 'light' : 'dark',
+      ui: {
+        simSpeed,
+        scheduleDays: typeof selectedScheduleDays === 'number' ? selectedScheduleDays : 1,
+        activeTab,
+        callType: callTypeEl ? callTypeEl.value : 'passenger',
+        aiProvider: typeof aiProvider === 'string' ? aiProvider : 'exaone',
+        aiModel: modelEl ? modelEl.value : '',
+        aiEffort: effortEl ? effortEl.value : 'medium'
+      },
       config: {
         aboveFloors: sim.config.aboveFloors,
         basementFloors: sim.config.basementFloors,
@@ -2885,12 +2898,16 @@
   }
 
   let _saveTimer = null;
+  function flushSaveStateToStorage() {
+    if (_saveTimer) { clearTimeout(_saveTimer); _saveTimer = null; }
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(serializeState())); } catch {}
+  }
   function saveStateToStorage() {
     if (_saveTimer) clearTimeout(_saveTimer);
-    _saveTimer = setTimeout(() => {
-      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(serializeState())); } catch {}
-    }, 150);
+    _saveTimer = setTimeout(flushSaveStateToStorage, 120);
   }
+  window.addEventListener('beforeunload', flushSaveStateToStorage);
+  window.addEventListener('pagehide', flushSaveStateToStorage);
 
   function syncSlidersFromConfig() {
     const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = String(v); };
@@ -2928,24 +2945,32 @@
     if (c.aiPolicy) sim.config.aiPolicy = sanitizePolicy(c.aiPolicy);
     sim.config.emergencyActive = false;
 
-    const expectedFloors = sim.config.aboveFloors + sim.config.basementFloors + (sim.config.includeRooftop ? 1 : 0);
-    if (Array.isArray(c.floorMeta) && c.floorMeta.length === expectedFloors) {
+    const baseFloors = sim.config.aboveFloors + sim.config.basementFloors;
+    const expectedFloors = baseFloors + (sim.config.includeRooftop ? 1 : 0);
+    if (Array.isArray(c.floorMeta) && (c.floorMeta.length === expectedFloors || (sim.config.includeRooftop && c.floorMeta.length === baseFloors))) {
       sim.config.floorMeta = c.floorMeta.map(f => ({
         usage: FLOOR_USAGES[f.usage] ? f.usage : 'office',
         occupants: clamp(Number(f.occupants) || 0, 0, 300)
       }));
+      if (sim.config.includeRooftop && sim.config.floorMeta.length === baseFloors) {
+        sim.config.floorMeta.push({ usage: 'rooftop', occupants: FLOOR_USAGES.rooftop.defOcc });
+      }
       sim._prevGroundIdx = sim.config.basementFloors;
     } else {
       sim.config.floorMeta = null;
     }
     if (Array.isArray(c.carConfigs) && c.carConfigs.length === sim.config.elevatorCount + sim.config.emergencyElevatorCount) {
-      sim.config.carConfigs = c.carConfigs.map(cc => ({
-        slot: Number(cc.slot) || 0,
-        isEmergency: !!cc.isEmergency,
-        name: String(cc.name || 'E1'),
-        preset: String(cc.preset || 'all'),
-        allowedFloors: new Set((Array.isArray(cc.allowedFloors) ? cc.allowedFloors : []).map(Number).filter(l => l >= 0 && l < expectedFloors))
-      }));
+      sim.config.carConfigs = c.carConfigs.map(cc => {
+        const set = new Set((Array.isArray(cc.allowedFloors) ? cc.allowedFloors : []).map(Number).filter(l => l >= 0 && l < expectedFloors));
+        if (sim.config.includeRooftop && cc.preset === 'all') set.add(expectedFloors - 1);
+        return {
+          slot: Number(cc.slot) || 0,
+          isEmergency: !!cc.isEmergency,
+          name: String(cc.name || 'E1'),
+          preset: String(cc.preset || 'all'),
+          allowedFloors: set
+        };
+      });
     } else {
       sim.config.carConfigs = null;
     }
@@ -2958,10 +2983,41 @@
       scene.palette = scene.readThemePalette();
     }
 
+    const ui = data.ui || {};
+    if (Number.isFinite(Number(ui.simSpeed))) setSimSpeed(ui.simSpeed, false);
+    if ([1, 7, 30].includes(Number(ui.scheduleDays))) {
+      selectedScheduleDays = Number(ui.scheduleDays);
+      document.querySelectorAll('.sched-period-btn').forEach(b => b.setAttribute('data-active', String(Number(b.dataset.period) === selectedScheduleDays)));
+    }
+    if (ui.callType === 'emergency_hall' || ui.callType === 'passenger') {
+      const ctEl = document.getElementById('call-type');
+      const mBtn = document.getElementById('btn-manual-call');
+      if (ctEl) ctEl.value = ui.callType;
+      if (mBtn) {
+        const isEm = ui.callType === 'emergency_hall';
+        mBtn.classList.toggle('btn-danger', isEm);
+        mBtn.classList.toggle('btn-primary', !isEm);
+        mBtn.setAttribute('data-active', String(isEm));
+      }
+    }
+    if (ui.aiProvider === 'exaone' || ui.aiProvider === 'gemini') {
+      aiProvider = ui.aiProvider;
+      syncProviderUI(true);
+    }
+    if (ui.aiModel) { const el = document.getElementById('exaone-model'); if (el) el.value = String(ui.aiModel); }
+    if (ui.aiEffort) { const el = document.getElementById('exaone-effort'); if (el) el.value = String(ui.aiEffort); }
+
     syncSlidersFromConfig();
     updateTrafficButtons();
     rebuildBuilding(refitCam, !!sim.config.floorMeta);
     if (data.lang === 'ko' || data.lang === 'en') applyLanguage(data.lang);
+    if (['config', 'zones', 'exaone', 'heatmap'].includes(ui.activeTab)) {
+      activeTab = ui.activeTab;
+      document.querySelectorAll('.tab-btn').forEach(b => b.setAttribute('data-active', String(b.dataset.tab === activeTab)));
+      ['config', 'zones', 'exaone', 'heatmap'].forEach(id => document.getElementById(`panel-${id}`).classList.toggle('hidden', id !== activeTab));
+      if (activeTab === 'zones') { renderCarFloorConfig(); renderFloorMetaEditor(); }
+      refreshTelemetryUI();
+    }
     return true;
   }
 
@@ -4128,13 +4184,14 @@
     isPlaying = !isPlaying;
     document.getElementById('btn-play').textContent = isPlaying ? T().pause : T().resume;
   });
-  function setSimSpeed(val) {
+  function setSimSpeed(val, persist = true) {
     const parsed = Number(val);
     if (!Number.isFinite(parsed)) return;
     simSpeed = clamp(Math.round(parsed * 10) / 10, 0.5, 2000);
     document.querySelectorAll('.speed-btn').forEach(b => b.setAttribute('data-active', String(Number(b.dataset.speed) === simSpeed)));
     const inp = document.getElementById('inp-sim-speed');
     if (inp && Number(inp.value) !== simSpeed) inp.value = String(simSpeed);
+    if (persist) saveStateToStorage();
   }
   document.querySelectorAll('.speed-btn').forEach(btn => {
     btn.addEventListener('click', () => setSimSpeed(btn.dataset.speed));
@@ -4180,10 +4237,12 @@
   document.querySelectorAll('.tab-btn').forEach(btn => {
     btn.addEventListener('click', () => {
       const target = btn.dataset.tab;
+      activeTab = target;
       document.querySelectorAll('.tab-btn').forEach(b => b.setAttribute('data-active', String(b.dataset.tab === target)));
       ['config', 'zones', 'exaone', 'heatmap'].forEach(id => document.getElementById(`panel-${id}`).classList.toggle('hidden', id !== target));
       if (target === 'zones') { renderCarFloorConfig(); renderFloorMetaEditor(); }
       refreshTelemetryUI();
+      saveStateToStorage();
     });
   });
 
@@ -4336,6 +4395,7 @@
     btn.addEventListener('click', () => {
       selectedScheduleDays = Number(btn.dataset.period) || 1;
       document.querySelectorAll('.sched-period-btn').forEach(b => b.setAttribute('data-active', String(Number(b.dataset.period) === selectedScheduleDays)));
+      saveStateToStorage();
     });
   });
 
@@ -4419,6 +4479,7 @@
     btn.classList.toggle('btn-danger', isEm);
     btn.classList.toggle('btn-primary', !isEm);
     btn.setAttribute('data-active', String(isEm));
+    saveStateToStorage();
   });
 
   document.getElementById('btn-manual-call').addEventListener('click', () => {
@@ -4475,6 +4536,7 @@
       };
       aiProvider = next;
       syncProviderUI(true);
+      saveStateToStorage();
     });
   });
 
@@ -4529,11 +4591,24 @@
   window.addEventListener('themechange', () => { scene.palette = scene.readThemePalette(); drawTrendChart(); if (lastScheduleReport) drawScheduleHourlyCharts(lastScheduleReport); });
   window.addEventListener('resize', () => { drawTrendChart(); if (lastScheduleReport) drawScheduleHourlyCharts(lastScheduleReport); });
 
+  document.getElementById('exaone-model')?.addEventListener('change', saveStateToStorage);
+  document.getElementById('exaone-effort')?.addEventListener('change', saveStateToStorage);
+
   syncProviderUI(true);
   let restoredFromStorage = false;
   try {
-    const rawSaved = localStorage.getItem(STORAGE_KEY);
-    if (rawSaved) restoredFromStorage = applySerializedState(JSON.parse(rawSaved), true);
+    let rawSaved = localStorage.getItem(STORAGE_KEY);
+    let migrated = false;
+    if (!rawSaved) {
+      for (const oldKey of LEGACY_STORAGE_KEYS) {
+        const legacy = localStorage.getItem(oldKey);
+        if (legacy) { rawSaved = legacy; migrated = true; break; }
+      }
+    }
+    if (rawSaved) {
+      restoredFromStorage = applySerializedState(JSON.parse(rawSaved), true);
+      if (restoredFromStorage && migrated) flushSaveStateToStorage();
+    }
   } catch {}
   if (!restoredFromStorage) {
     updateTrafficButtons();

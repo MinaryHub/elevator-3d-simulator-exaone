@@ -220,6 +220,29 @@ test('Full elevators never deadlock opening/closing doors repeatedly under heavy
   }
 });
 
+test('getFloorAvgWaits tracks both boarded and live waiting passengers per floor', () => {
+  const sim = new simMod.ElevatorSimulation({
+    aboveFloors: 8, basementFloors: 1, floorHeight: 3.6,
+    elevatorCount: 2, emergencyElevatorCount: 0, arrivalRatePerMin: 0
+  }, 55);
+  sim.headless = true;
+  const f1 = sim.groundIdx;
+  const f5 = sim.groundIdx + 4;
+  sim.elevators[0].levelPos = f5;
+  sim.elevators[1].levelPos = f5;
+
+  // Before any passengers, all floors report null avgWait
+  const before = sim.getFloorAvgWaits();
+  assert.equal(before[f1].avgWait, null);
+
+  // Spawn at 1F -> 5F and advance 30s
+  sim.spawnPassenger(f1, f5);
+  for (let i = 0; i < 300; i++) sim.step(0.1);
+  const after = sim.getFloorAvgWaits();
+  assert.ok(after[f1].samples >= 1 && after[f1].avgWait > 0, `1F avgWait should be >0 (got ${after[f1].avgWait})`);
+  assert.equal(after[f5].avgWait, null, 'unused floor should remain null');
+});
+
 function createMockRes() {
   const headers = {};
   const res = {

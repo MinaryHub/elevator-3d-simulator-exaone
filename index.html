@@ -592,9 +592,9 @@
           <div>
             <div class="sec-head">
               <h2 id="t-sec-heat" class="sec-title">Live Floor Demand Heatmap</h2>
-              <span id="t-heat-sub" class="muted">Usage · Occupants · Wait</span>
+              <span id="t-heat-sub" class="muted">Usage · Avg Wait · Queue</span>
             </div>
-            <div id="heatmap-list" class="stack-xs scroll-thin" style="max-height:340px;overflow-y:auto;padding-right:3px;"></div>
+            <div id="heatmap-list" class="stack-xs scroll-thin" style="max-height:460px;overflow-y:auto;padding-right:3px;"></div>
           </div>
           <div style="border-top:1px solid var(--border);padding-top:12px;">
             <div class="sec-head">
@@ -702,7 +702,7 @@
       cmpColProv: 'Provider', cmpColWait: 'Avg Wait', cmpColMax: 'Max', cmpColEnergy: 'Wh/Pax', cmpColDelta: 'vs Base',
       exDetails: 'API Request Payload & Vercel Proxy Guide',
       exGuide: 'On Vercel, /api/exaone proxies EXAONE (EXAONE_API_KEY) and /api/gemini proxies Google Gemini (GEMINI_API_KEY) without CORS errors. Gemini also supports direct browser calls via generativelanguage.googleapis.com.',
-      secHeat: 'Live Floor Demand Heatmap', heatSub: 'Usage · Occupants · Wait',
+      secHeat: 'Live Floor Demand Heatmap', heatSub: 'Usage · Avg Wait · Queue',
       secLog: 'Dispatch Event Log', clear: 'Clear',
       waitLbl: (w, t) => `W:${w} · ${t}`,
       noLogs: 'No dispatch events recorded yet.',
@@ -824,7 +824,7 @@
       cmpColProv: '엔진', cmpColWait: '평균대기', cmpColMax: '최대', cmpColEnergy: 'Wh/인', cmpColDelta: '개선율',
       exDetails: 'API 요청 페이로드 & Vercel 프록시 안내',
       exGuide: 'Vercel 배포 시 /api/exaone(EXAONE_API_KEY) 및 /api/gemini(GEMINI_API_KEY) 서버리스 함수가 CORS 오류 없이 자동 중계합니다. Gemini API는 브라우저에서 generativelanguage.googleapis.com 직접 호출도 지원합니다.',
-      secHeat: '층별 실시간 대기 · 호출 히트맵', heatSub: '용도 · 상주인원 · 대기',
+      secHeat: '층별 실시간 대기 · 호출 히트맵', heatSub: '용도 · 평균대기 · 대기/누적',
       secLog: '배차 이벤트 로그', clear: '지우기',
       waitLbl: (w, t) => `대기 ${w} · ${t}`,
       noLogs: '아직 기록된 배차 이벤트가 없습니다.',
@@ -1029,6 +1029,8 @@
       this.emergencyDoneTime = null; this.emergencyEvacuatedCount = 0;
       this.floorDemandUp = new Array(this.totalFloors).fill(0);
       this.floorDemandDown = new Array(this.totalFloors).fill(0);
+      this.floorWaitSum = new Array(this.totalFloors).fill(0);
+      this.floorWaitCount = new Array(this.totalFloors).fill(0);
       this.totalEnergyWh = 0; this.totalTravelMeters = 0; this.logs = [];
       this.elevators = [];
 
@@ -1113,6 +1115,35 @@
       return false;
     }
 
+    recordFloorBoardWait(lvl, waitSec) {
+      if (lvl >= 0 && lvl < this.totalFloors) {
+        this.floorWaitSum[lvl] += Math.max(0, waitSec);
+        this.floorWaitCount[lvl]++;
+      }
+    }
+
+    getFloorAvgWaits() {
+      const sums = this.floorWaitSum.slice();
+      const counts = this.floorWaitCount.slice();
+      const waitingNow = new Array(this.totalFloors).fill(0);
+      for (const p of this.waiting) {
+        if (p.from >= 0 && p.from < this.totalFloors) {
+          sums[p.from] += Math.max(0, this.time - p.spawnTime);
+          counts[p.from]++;
+          waitingNow[p.from]++;
+        }
+      }
+      const res = new Array(this.totalFloors);
+      for (let lvl = 0; lvl < this.totalFloors; lvl++) {
+        res[lvl] = {
+          avgWait: counts[lvl] > 0 ? sums[lvl] / counts[lvl] : null,
+          waiting: waitingNow[lvl],
+          samples: counts[lvl]
+        };
+      }
+      return res;
+    }
+
     setEmergencyMode(active) {
       this.config.emergencyActive = active;
       if (active) {
@@ -1141,7 +1172,9 @@
           p.finalTo = null;
           if (p.from === this.groundIdx) {
             // Already at 1F lobby: immediately evacuate without leaving stuck in waiting queue
-            const totalWait = (p.priorWait || 0) + (this.time - p.spawnTime);
+            const legWait = this.time - p.spawnTime;
+            this.recordFloorBoardWait(p.from, legWait);
+            const totalWait = (p.priorWait || 0) + legWait;
             this.recordCompletion(totalWait, p.priorRide || 0, p.transfers || 0);
             this.emergencyEvacuatedCount++;
             continue;
@@ -1543,6 +1576,7 @@
           (p.assignedCar === car.id || dcsFreeMatch || (this.config.algorithm !== 'DCS' && (car.dir === 0 || car.dir === p.dir)));
         if (canTake) {
           p.boardTime = this.time;
+          this.recordFloorBoardWait(p.from, this.time - p.spawnTime);
           if (p.assignedCar !== null && p.assignedCar !== car.id) {
             const oldCar = this.elevators[p.assignedCar];
             if (oldCar) oldCar.assignedCalls.delete(p.id);
@@ -1670,7 +1704,9 @@
             for (let i = this.waiting.length - 1; i >= 0; i--) {
               const p = this.waiting[i];
               if (p.from === lvl && p.assignedCar === car.id && this.carCanServe(car, p.to) && car.passengers.length < this.config.capacity) {
-                p.boardTime = this.time; car.assignedCalls.delete(p.id);
+                p.boardTime = this.time;
+                this.recordFloorBoardWait(p.from, this.time - p.spawnTime);
+                car.assignedCalls.delete(p.id);
                 car.passengers.push(p); car.stops.add(p.to); this.waiting.splice(i, 1);
               }
             }
@@ -2784,14 +2820,16 @@
     }).join('');
 
     if (!document.getElementById('panel-heatmap').classList.contains('hidden')) {
-      const waitCounts = new Array(sim.totalFloors).fill(0);
-      for (const p of sim.waiting) waitCounts[p.from]++;
+      const floorStats = sim.getFloorAvgWaits();
       const maxDemand = Math.max(4, ...sim.floorDemandUp.map((u, i) => u + sim.floorDemandDown[i]));
       const rows = [];
       for (let lvl = sim.totalFloors - 1; lvl >= 0; lvl--) {
         const fm = sim.config.floorMeta[lvl], uDef = FLOOR_USAGES[fm.usage] || FLOOR_USAGES.office;
-        const totD = sim.floorDemandUp[lvl] + sim.floorDemandDown[lvl], wNow = waitCounts[lvl];
+        const totD = sim.floorDemandUp[lvl] + sim.floorDemandDown[lvl];
+        const st = floorStats[lvl], wNow = st.waiting, avgW = st.avgWait;
         const pct = Math.min(100, Math.round((totD / maxDemand) * 100));
+        const waitText = avgW === null ? '-' : `${avgW.toFixed(1)}s`;
+        const waitColor = avgW === null ? 'var(--muted)' : avgW >= 25 ? '#ef4444' : avgW >= 15 ? '#f59e0b' : 'var(--fg)';
         rows.push(`
           <div class="row-between mono">
             <span style="width:36px;display:flex;align-items:center;gap:4px;">
@@ -2799,11 +2837,11 @@
               ${sim.formatFloor(lvl)}
             </span>
             <span class="muted" style="width:52px;font-family:inherit;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${uDef[currentLang]}</span>
-            <span class="muted" style="width:36px;text-align:right;">${fm.occupants}p</span>
             <div style="flex:1;height:10px;border-radius:4px;background:var(--content);border:1px solid var(--border);overflow:hidden;">
               <div style="height:100%;width:${pct}%;background:${wNow >= 4 ? '#ef4444' : uDef.hex};"></div>
             </div>
-            <span class="muted" style="width:76px;text-align:right;white-space:nowrap;">${t.waitLbl(wNow, totD)}</span>
+            <span style="width:46px;text-align:right;white-space:nowrap;font-weight:${avgW !== null && avgW >= 15 ? '650' : '500'};color:${waitColor};">${waitText}</span>
+            <span class="muted" style="width:74px;text-align:right;white-space:nowrap;">${t.waitLbl(wNow, totD)}</span>
           </div>
         `);
       }
@@ -2867,12 +2905,14 @@
 
   function buildTelemetrySnapshot() {
     const m = sim.getMetrics(), waitCounts = {}, topFloors = [];
+    const floorStats = sim.getFloorAvgWaits();
     for (const p of sim.waiting) { const f = sim.formatFloor(p.from); waitCounts[f] = (waitCounts[f] || 0) + 1; }
     for (let lvl = 0; lvl < sim.totalFloors; lvl++) {
       const tot = sim.floorDemandUp[lvl] + sim.floorDemandDown[lvl];
       if (tot > 0) topFloors.push({
         floor: sim.formatFloor(lvl), usage: sim.config.floorMeta[lvl].usage,
-        occupants: sim.config.floorMeta[lvl].occupants, up: sim.floorDemandUp[lvl], down: sim.floorDemandDown[lvl]
+        occupants: sim.config.floorMeta[lvl].occupants, up: sim.floorDemandUp[lvl], down: sim.floorDemandDown[lvl],
+        avgWaitSec: floorStats[lvl].avgWait !== null ? Number(floorStats[lvl].avgWait.toFixed(1)) : 0
       });
     }
     topFloors.sort((a, b) => (b.up + b.down) - (a.up + a.down));

@@ -83,6 +83,16 @@
     .sched-period-btn[data-active="true"] { background: var(--primary); color: var(--primary-fg); border-color: var(--primary); }
     .sched-row { display: grid; grid-template-columns: minmax(0, 1.65fr) 46px 46px 46px 46px; gap: 3px; align-items: center; padding: 3px 0; border-bottom: 1px dashed var(--border); font-size: 11px; }
     .sched-row:last-child { border-bottom: 0; }
+    .sched-cmp-row { display: grid; grid-template-columns: minmax(0, 1.2fr) 52px 52px 54px 52px; gap: 4px; align-items: center; padding: 3px 0; border-bottom: 1px dashed var(--border); font-size: 11px; }
+    .sched-cmp-row:last-child { border-bottom: 0; }
+    #sched-report-wrap.sched-expanded {
+      position: fixed; inset: 24px; z-index: 90;
+      background: var(--card); border: 1px solid var(--border); border-radius: 14px;
+      padding: 18px 20px; overflow-y: auto; box-shadow: 0 24px 64px rgba(0, 0, 0, 0.55);
+      max-width: 1120px; margin: 0 auto;
+    }
+    #sched-report-wrap.sched-expanded .sched-chart-stage { height: 190px !important; }
+    #sched-modal-backdrop { position: fixed; inset: 0; z-index: 85; background: rgba(2, 6, 23, 0.68); backdrop-filter: blur(4px); }
     .seg-group { display: inline-flex; border-radius: 8px; border: 1px solid var(--border); background: var(--content); overflow: hidden; }
     .seg-btn { border: 0; background: transparent; padding: 6px 8px; font-size: 12px; font-weight: 500; }
     .seg-btn:hover { background: var(--card); }
@@ -387,9 +397,10 @@
           <div>
             <div class="sec-head">
               <h2 id="t-sec-scen" class="sec-title">Scenarios &amp; Config JSON</h2>
-              <div style="display:flex;gap:6px;">
+              <div style="display:flex;gap:6px;align-items:center;">
                 <button id="btn-export-json" class="link-btn">Export JSON</button>
                 <button id="btn-import-json" class="link-btn">Import</button>
+                <button id="btn-factory-reset" class="link-btn muted" title="Reset saved settings to factory defaults">Defaults</button>
                 <input id="inp-import-json" type="file" accept="application/json,.json" class="hidden" />
               </div>
             </div>
@@ -499,9 +510,16 @@
                 <button data-period="7" class="btn btn-sm sched-period-btn" id="t-period-7d">1 Week (7d)</button>
                 <button data-period="30" class="btn btn-sm sched-period-btn" id="t-period-30d">1 Month (30d)</button>
               </div>
-              <div style="display:flex;gap:6px;">
+              <div style="display:flex;gap:5px;">
                 <button id="btn-sched-live" class="btn btn-sm" style="flex:1;">Start Live 3D Schedule</button>
-                <button id="btn-sched-fast" class="btn btn-primary btn-sm" style="flex:1;">Fast-Run Stats Report</button>
+                <button id="btn-sched-fast" class="btn btn-primary btn-sm" style="flex:1;">Fast-Run Report</button>
+                <button id="btn-sched-compare6" class="btn btn-sm" title="Compare all 6 algorithms over 24h">24h All 6</button>
+              </div>
+              <div id="sched-jump-bar" style="display:grid;grid-template-columns:repeat(4,1fr);gap:4px;">
+                <button data-jump-h="8" class="btn btn-sm sched-jump-btn" id="t-jump-am" style="padding:3px 4px;font-size:11px;">08:00 AM</button>
+                <button data-jump-h="12" class="btn btn-sm sched-jump-btn" id="t-jump-lunch" style="padding:3px 4px;font-size:11px;">12:00 Lunch</button>
+                <button data-jump-h="18" class="btn btn-sm sched-jump-btn" id="t-jump-pm" style="padding:3px 4px;font-size:11px;">18:00 PM</button>
+                <button data-jump-h="23" class="btn btn-sm sched-jump-btn" id="t-jump-night" style="padding:3px 4px;font-size:11px;">23:00 Night</button>
               </div>
               <div id="sched-progress-wrap" class="hidden stack-xs">
                 <div class="row-between mono">
@@ -510,10 +528,22 @@
                 </div>
                 <div class="progress-track" style="height:6px;"><div id="sched-progress-bar" class="progress-fill" style="width:0%;background:#10b981;"></div></div>
               </div>
+              <div id="sched-compare-wrap" class="hidden card stack-xs" style="padding:8px;">
+                <div class="row-between">
+                  <span id="t-sched-cmp-title" style="font-weight:650;">24h Schedule · 6-Algorithm Comparison</span>
+                  <button id="btn-close-sched-cmp" class="link-btn muted">Close</button>
+                </div>
+                <div id="sched-compare-body" class="mono stack-xs"></div>
+              </div>
+              <div id="sched-modal-backdrop" class="hidden"></div>
               <div id="sched-report-wrap" class="hidden stack-sm" style="border-top:1px solid var(--border);padding-top:9px;">
                 <div class="row-between">
                   <span id="sched-report-title" style="font-weight:650;">Period Statistics Report</span>
-                  <button id="btn-close-sched-report" class="link-btn muted">Close</button>
+                  <div style="display:flex;gap:8px;align-items:center;">
+                    <button id="btn-sched-csv" class="link-btn">CSV</button>
+                    <button id="btn-sched-expand" class="link-btn">Expand</button>
+                    <button id="btn-close-sched-report" class="link-btn muted">Close</button>
+                  </div>
                 </div>
                 <div id="sched-kpi-grid" class="grid-3 mono" style="text-align:center;"></div>
                 <div id="sched-hover-info" class="card mono" style="padding:5px 8px;font-size:11px;display:flex;justify-content:space-between;align-items:center;gap:6px;background:var(--content);">
@@ -524,14 +554,14 @@
                     <span id="t-sched-wait-chart" style="font-weight:600;">Hourly Avg Wait Time (00h–23h)</span>
                     <span id="sched-wait-peak" class="mono" style="color:#f59e0b;font-weight:600;">-</span>
                   </div>
-                  <div style="position:relative;width:100%;height:128px;"><canvas id="sched-wait-canvas" style="width:100%;height:100%;display:block;cursor:crosshair;"></canvas></div>
+                  <div class="sched-chart-stage" style="position:relative;width:100%;height:128px;"><canvas id="sched-wait-canvas" style="width:100%;height:100%;display:block;cursor:crosshair;"></canvas></div>
                 </div>
                 <div class="card" style="padding:8px;">
                   <div class="row-between" style="margin-bottom:5px;">
                     <span id="t-sched-tput-chart" style="font-weight:600;">Hourly Throughput (pax/h)</span>
                     <span id="sched-tput-peak" class="mono" style="color:#10b981;font-weight:600;">-</span>
                   </div>
-                  <div style="position:relative;width:100%;height:128px;"><canvas id="sched-tput-canvas" style="width:100%;height:100%;display:block;cursor:crosshair;"></canvas></div>
+                  <div class="sched-chart-stage" style="position:relative;width:100%;height:128px;"><canvas id="sched-tput-canvas" style="width:100%;height:100%;display:block;cursor:crosshair;"></canvas></div>
                 </div>
                 <div class="card stack-xs" style="padding:8px;">
                   <div id="t-sched-slots" style="font-weight:600;">By Time-of-Day Event</div>
@@ -736,8 +766,8 @@
 
   const I18N = {
     en: {
-      title: '3D Elevator Simulator · EXAONE AI',
-      subtitle: 'Building height, emergency elevators, per-car floor zones, floor usage & occupancy, and EXAONE AI optimization',
+      title: '3D Elevator Simulator · EXAONE & Gemini AI',
+      subtitle: 'Building height, rooftop lounge, emergency elevators, per-car zones, auto-schedule analytics & EXAONE / Gemini AI optimization',
       pause: 'Pause', resume: 'Resume', reset: 'Reset',
       emBtnOff: 'Emergency Mode', emBtnOn: 'Stop Emergency',
       emAlert: 'EMERGENCY RESCUE ACTIVE · Passenger Cars Recalled to 1F',
@@ -746,7 +776,7 @@
       themeLight: 'Light', themeDark: 'Dark',
       camOverview: 'Overview', camLobby: 'Lobby 1F', camBasement: 'Basement', camFront: 'Front Cutaway', camAuto: 'Auto-Orbit',
       followOff: 'Follow: Off', followCar: name => `Follow: ${name}`,
-      secScen: 'Scenarios & Config JSON', btnExport: 'Export JSON', btnImport: 'Import',
+      secScen: 'Scenarios & Config JSON', btnExport: 'Export JSON', btnImport: 'Import', btnFactoryReset: 'Defaults',
       scenOffice: 'Office 30F/B6', scenMixed: 'Mixed 24F/B5', scenHosp: 'Hospital 14F/B3',
       hint: 'Drag: 3D Orbit · Right-Drag/Shift: Pan · Scroll: Zoom',
       legUp: 'Up', legDown: 'Down', legDoors: 'Boarding', legEm: 'Emergency Car',
@@ -782,6 +812,12 @@
       period1d: '1 Day (24h)', period7d: '1 Week (7d)', period30d: '1 Month (30d)',
       schedLiveStart: 'Start Live 3D Schedule', schedLiveStop: 'Stop Live Schedule',
       schedFastBtn: 'Fast-Run Stats Report', schedCancel: 'Cancel',
+      schedCmpBtn: '24h All 6', schedCmpTitle: '24h Schedule · 6-Algorithm Comparison',
+      schedCmpCols: ['Algo', 'AvgW', 'MaxW', 'Served', 'kWh'],
+      schedCmpProg: (i, tot, id) => `Comparing ${id} (${i}/${tot})...`,
+      schedCsvBtn: 'CSV', schedExpand: 'Expand', schedCollapse: 'Collapse',
+      jumpAm: '08:00 AM', jumpLunch: '12:00 Lunch', jumpPm: '18:00 PM', jumpNight: '23:00 Night',
+      logJumpTime: (hhmm, name) => `Jumped Live Schedule → ${hhmm} (${name})`,
       schedManual: 'Manual', schedLiveBadge: (d, dayNum, dowStr, hhmm, slotName) => `AUTO ${d}D · D${dayNum}(${dowStr}) ${hhmm} · ${slotName}`,
       schedProg: (day, tot, pct) => `Simulating Day ${day}/${tot} (${pct}%)`,
       schedRepTitle: (d, algo) => `${d === 1 ? '1-Day (24h)' : d === 7 ? '1-Week (7d)' : '1-Month (30d)'} Statistics Report · ${algo}`,
@@ -877,6 +913,7 @@
       logScenario: name => `Loaded scenario preset: ${name}`,
       logImported: 'Imported building & fleet JSON configuration.',
       logImportErr: 'Failed to import JSON configuration (invalid format).',
+      logFactoryReset: 'Settings reset to factory defaults.',
       logBurstUp: 'Morning rush burst: +15 passengers spawned by floor occupancy',
       logBurstDown: 'Evening rush burst: +15 passengers spawned by floor occupancy',
       logAiApplied: 'Applied AI optimized dispatch policy live.',
@@ -910,7 +947,7 @@
       themeLight: '라이트', themeDark: '다크',
       camOverview: '전체', camLobby: '로비 1F', camBasement: '지하층', camFront: '정면 단면', camAuto: '자동회전',
       followOff: '추적: 해제', followCar: name => `추적: ${name}`,
-      secScen: '시나리오 프리셋 · 설정 저장/불러오기', btnExport: 'JSON 내보내기', btnImport: '불러오기',
+      secScen: '시나리오 프리셋 · 설정 저장/불러오기', btnExport: 'JSON 내보내기', btnImport: '불러오기', btnFactoryReset: '기본값 복원',
       scenOffice: '오피스 30F/B6', scenMixed: '주상복합 24F/B5', scenHosp: '병원 14F/B3',
       hint: '드래그: 3D 회전 · 우클릭/Shift+드래그: 이동 · 휠: 확대/축소',
       legUp: '상승', legDown: '하강', legDoors: '승하차', legEm: '비상용 엘베',
@@ -946,6 +983,12 @@
       period1d: '1일 (24h)', period7d: '1주일 (7일)', period30d: '1개월 (30일)',
       schedLiveStart: '실시간 3D 스케줄 시작', schedLiveStop: '자동 스케줄 중지',
       schedFastBtn: '고속 통계 리포트', schedCancel: '취소',
+      schedCmpBtn: '24h 6종 비교', schedCmpTitle: '24시간 스케줄 · 6종 알고리즘 비교',
+      schedCmpCols: ['알고리즘', '평균대기', '최대대기', '수송', 'kWh'],
+      schedCmpProg: (i, tot, id) => `비교 실행 중: ${id} (${i}/${tot})...`,
+      schedCsvBtn: 'CSV 저장', schedExpand: '크게 보기', schedCollapse: '축소',
+      jumpAm: '08:00 출근', jumpLunch: '12:00 점심', jumpPm: '18:00 퇴근', jumpNight: '23:00 심야',
+      logJumpTime: (hhmm, name) => `실시간 스케줄 시간 이동 → ${hhmm} (${name})`,
       schedManual: '수동 모드', schedLiveBadge: (d, dayNum, dowStr, hhmm, slotName) => `자동 ${d}일 · ${dayNum}일차(${dowStr}) ${hhmm} · ${slotName}`,
       schedProg: (day, tot, pct) => `시뮬레이션 중: ${day}/${tot}일차 (${pct}%)`,
       schedRepTitle: (d, algo) => `${d === 1 ? '1일 (24시간)' : d === 7 ? '1주일 (7일)' : '1개월 (30일)'} 통계 리포트 · ${algo}`,
@@ -1041,6 +1084,7 @@
       logScenario: name => `시나리오 프리셋 적용: ${name}`,
       logImported: '빌딩·호기 JSON 설정을 불러왔습니다.',
       logImportErr: 'JSON 설정 파일 형식이 올바르지 않습니다.',
+      logFactoryReset: '모든 설정을 초기 기본값으로 복원했습니다.',
       logBurstUp: '상주인원 기반 출근 러시 승객 15명 일괄 호출',
       logBurstDown: '상주인원 기반 퇴근 러시 승객 15명 일괄 호출',
       logAiApplied: 'AI 최적화 정책을 실시간 시뮬레이션에 적용했습니다.',
@@ -1316,7 +1360,9 @@
           allowedFloors: cc.allowedFloors, preset: cc.preset,
           levelPos: initLvl, velocity: 0, dir: 0,
           state: 'IDLE', doorOpen: 0, stateTimer: 0, targetLevel: null,
-          passengers: [], assignedCalls: new Set(), stops: new Set(), stopsDirty: true,
+          passengers: [], assignedCalls: new Set(), stops: new Set(),
+          destStops: new Set(), upCalls: new Set(), downCalls: new Set(),
+          starvedFloor: -1, stopsDirty: true,
           energyWh: 0, travelMeters: 0, servedCount: 0, aiDispatched: false, idleTimer: 0
         });
       }
@@ -1360,8 +1406,8 @@
 
     createEmptyScheduleStats() {
       const slots = {};
-      for (const s of SCHEDULE_SLOTS) slots[s.key] = { key: s.key, color: s.color, served: 0, waitSum: 0, maxWait: 0, rideSum: 0, energyWh: 0 };
-      const hours = Array.from({ length: 24 }, (_, h) => ({ hour: h, served: 0, waitSum: 0, maxWait: 0, energyWh: 0 }));
+      for (const s of SCHEDULE_SLOTS) slots[s.key] = { key: s.key, color: s.color, served: 0, waitSum: 0, waitCount: 0, maxWait: 0, rideSum: 0, energyWh: 0 };
+      const hours = Array.from({ length: 24 }, (_, h) => ({ hour: h, served: 0, waitSum: 0, waitCount: 0, maxWait: 0, energyWh: 0 }));
       return { slots, hours, days: [], emServed: 0 };
     }
 
@@ -1371,13 +1417,13 @@
         const d = idx % 7;
         this.scheduleStats.days.push({
           dayIdx: idx, dayNum: idx + 1, dow: d, isWeekend: d >= 5,
-          served: 0, waitSum: 0, maxWait: 0, rideSum: 0, energyWh: 0
+          served: 0, waitSum: 0, waitCount: 0, maxWait: 0, rideSum: 0, energyWh: 0
         });
       }
       return this.scheduleStats.days[dayIdx];
     }
 
-    recordCompletion(totalWait, totalRide, transfers = 0, servedByEm = false) {
+    recordCompletion(totalWait, totalRide, transfers = 0, servedByEm = false, callTimeSec = null) {
       const w = Math.max(0, totalWait), r = Math.max(0, totalRide);
       this.completedCount++;
       this.completedWaitSum += w;
@@ -1386,13 +1432,25 @@
       this.transferCount += transfers;
       if (servedByEm) this.scheduleStats.emServed++;
       if (this.config.scheduleEnabled) {
-        const sc = this.currentSchedule || getScheduleStateAt(this.time, this.config.buildingTemplate, this.getTotalOccupants());
+        const occ = this.getTotalOccupants();
+        const sc = this.currentSchedule || getScheduleStateAt(this.time, this.config.buildingTemplate, occ);
+        // Credit throughput & ride to completion time
         const sb = this.scheduleStats.slots[sc.slotKey];
-        if (sb) { sb.served++; sb.waitSum += w; sb.rideSum += r; if (w > sb.maxWait) sb.maxWait = w; }
+        if (sb) { sb.served++; sb.rideSum += r; }
         const hb = this.scheduleStats.hours[sc.hour];
-        if (hb) { hb.served++; hb.waitSum += w; if (w > hb.maxWait) hb.maxWait = w; }
+        if (hb) { hb.served++; }
         const db = this.ensureScheduleDay(sc.dayIdx, sc.dow, sc.isWeekend);
-        db.served++; db.waitSum += w; db.rideSum += r; if (w > db.maxWait) db.maxWait = w;
+        db.served++; db.rideSum += r;
+        // Credit wait time to call-origin time so rush-hour backlog never distorts later off-peak hours
+        const wsc = (callTimeSec !== null && callTimeSec !== undefined && Math.abs(callTimeSec - this.time) > 1)
+          ? getScheduleStateAt(Math.max(0, callTimeSec), this.config.buildingTemplate, occ)
+          : sc;
+        const wsb = this.scheduleStats.slots[wsc.slotKey];
+        if (wsb) { wsb.waitSum += w; wsb.waitCount++; if (w > wsb.maxWait) wsb.maxWait = w; }
+        const whb = this.scheduleStats.hours[wsc.hour];
+        if (whb) { whb.waitSum += w; whb.waitCount++; if (w > whb.maxWait) whb.maxWait = w; }
+        const wdb = this.ensureScheduleDay(wsc.dayIdx, wsc.dow, wsc.isWeekend);
+        wdb.waitSum += w; wdb.waitCount++; if (w > wdb.maxWait) wdb.maxWait = w;
       }
       if (!this.headless) {
         this.recentCompleted.push({ t: this.time, wait: w, ride: r });
@@ -1484,7 +1542,7 @@
             const legWait = this.time - p.spawnTime;
             this.recordFloorBoardWait(p.from, legWait);
             const totalWait = (p.priorWait || 0) + legWait;
-            this.recordCompletion(totalWait, p.priorRide || 0, p.transfers || 0);
+            this.recordCompletion(totalWait, p.priorRide || 0, p.transfers || 0, false, p.originSpawnTime ?? p.spawnTime);
             this.emergencyEvacuatedCount++;
             continue;
           }
@@ -1659,6 +1717,7 @@
 
     scoreCarForPassenger(car, p, algo) {
       const dist = Math.abs(car.levelPos - p.from);
+      const waitAge = Math.max(0, this.time - p.spawnTime);
       const isPhysicallyFull = car.passengers.length >= this.config.capacity;
       const loadRatio = (car.passengers.length + car.assignedCalls.size) / this.config.capacity;
       const fullPenalty = isPhysicallyFull
@@ -1668,6 +1727,10 @@
       const sameDir = car.dir === 0 || car.dir === p.dir;
       // Slightly prefer regular passenger cars over emergency assist car when equal
       const emSoftPenalty = (!this.config.emergencyActive && car.isEmergency) ? 1.5 : 0;
+      // Universal anti-starvation urgency: favor quickest non-full car when passenger waits > 45s
+      const urgencyAdj = (!isPhysicallyFull && waitAge > 45)
+        ? (dist * 0.35 * Math.min(2, (waitAge - 45) / 30) - (car.passengers.length === 0 ? Math.min(10, (waitAge - 45) * 0.15) : 0))
+        : 0;
 
       if (this.config.emergencyActive) {
         return dist + car.stops.size * 1.2 + fullPenalty;
@@ -1679,23 +1742,23 @@
         if (car.dir !== 0 && (!movingToward || !sameDir)) {
           cost = (car.dir > 0 ? (span - 1 - car.levelPos) : car.levelPos) + (car.dir > 0 ? (span - 1 - p.from) : p.from) + 4;
         }
-        return cost + car.stops.size * 1.2 + fullPenalty + emSoftPenalty;
+        return cost + car.stops.size * 1.2 + fullPenalty + emSoftPenalty + urgencyAdj;
       }
       if (algo === 'LOOK') {
         let cost = dist;
         if (car.dir !== 0 && (!movingToward || !sameDir)) cost = dist * 2.1 + car.stops.size * 2.0 + 4;
-        return cost + car.stops.size * 1.4 + fullPenalty + emSoftPenalty;
+        return cost + car.stops.size * 1.4 + fullPenalty + emSoftPenalty + urgencyAdj;
       }
       if (algo === 'NEAREST') {
         let cost = dist * 1.1;
         if (car.dir !== 0 && !movingToward) cost += 6 + dist * 0.9;
         if (car.dir !== 0 && !sameDir) cost += 4;
-        return cost + car.stops.size * 1.6 + loadRatio * 4 + fullPenalty + emSoftPenalty;
+        return cost + car.stops.size * 1.6 + loadRatio * 4 + fullPenalty + emSoftPenalty + urgencyAdj;
       }
       if (algo === 'ZONING') {
         const [zlo, zhi] = this.zones[car.id] || [0, this.totalFloors - 1];
         const inZone = (p.to >= zlo && p.to <= zhi) || (p.from >= zlo && p.from <= zhi && p.from !== this.groundIdx);
-        let cost = dist * 1.0 + car.stops.size * 1.5 + loadRatio * 5 + fullPenalty + emSoftPenalty;
+        let cost = dist * 1.0 + car.stops.size * 1.5 + loadRatio * 5 + fullPenalty + emSoftPenalty + urgencyAdj;
         if (!inZone) cost += 14;
         if (car.dir !== 0 && !movingToward) cost += 7;
         return cost;
@@ -1712,13 +1775,12 @@
           }
         }
         const stopPen = car.stops.has(p.from) ? -3.0 : car.stops.size * 2.0;
-        let cost = dist * 0.95 + stopPen + loadRatio * 5.5 + fullPenalty + emSoftPenalty - Math.min(bonus, 12);
+        let cost = dist * 0.95 + stopPen + loadRatio * 5.5 + fullPenalty + emSoftPenalty + urgencyAdj - Math.min(bonus, 12);
         if (car.dir !== 0 && (!movingToward || !sameDir)) cost += 9 + dist * 0.9;
         return cost;
       }
 
       const pol = this.config.aiPolicy || DEFAULT_AI_POLICY;
-      const waitAge = Math.max(0, this.time - p.spawnTime);
       let cost = dist * pol.wDistance + emSoftPenalty;
       if (car.dir !== 0 && (!movingToward || !sameDir)) cost += (5.0 + dist * 0.8) * pol.wDirectionPenalty;
       cost += loadRatio * 6.0 * pol.wLoadFactor + fullPenalty;
@@ -1759,11 +1821,37 @@
         const age = this.time - p.spawnTime;
         const invalid = !curCar || !this.carCanServe(curCar, p.from, cType) || !this.carCanServe(curCar, p.to, cType);
         const assignedToFullCar = hasNonFullCar && !!curCar && curCar.passengers.length >= this.config.capacity;
-        if (invalid || assignedToFullCar || (algo === 'EXAONE_AI' && age > 22 && Math.abs(curCar.levelPos - p.from) > 4)) {
+        const starvedFar = age > 60 && !!curCar && Math.abs(curCar.levelPos - p.from) > 4;
+        if (invalid || assignedToFullCar || starvedFar || (algo === 'EXAONE_AI' && age > 22 && Math.abs(curCar.levelPos - p.from) > 4)) {
           if (curCar) { curCar.assignedCalls.delete(p.id); curCar.stopsDirty = true; }
           p.assignedCar = null;
           this.assignCall(p);
+        } else if (age > 60 && curCar && curCar.passengers.length === 0 && curCar.starvedFloor !== p.from) {
+          curCar.stopsDirty = true;
         }
+      }
+    }
+
+    hasFurtherStopsInDir(car, floorLvl) {
+      if (car.dir === 0) return false;
+      if (car.dir > 0) {
+        for (let i = 0; i < car.passengers.length; i++) if (car.passengers[i].to > floorLvl) return true;
+        if (car.passengers.length < this.config.capacity && car.assignedCalls.size > 0) {
+          for (let i = 0; i < this.waiting.length; i++) {
+            const p = this.waiting[i];
+            if (p.assignedCar === car.id && p.from > floorLvl) return true;
+          }
+        }
+        return false;
+      } else {
+        for (let i = 0; i < car.passengers.length; i++) if (car.passengers[i].to < floorLvl) return true;
+        if (car.passengers.length < this.config.capacity && car.assignedCalls.size > 0) {
+          for (let i = 0; i < this.waiting.length; i++) {
+            const p = this.waiting[i];
+            if (p.assignedCar === car.id && p.from < floorLvl) return true;
+          }
+        }
+        return false;
       }
     }
 
@@ -1797,9 +1885,18 @@
       const stopSet = car.stops;
       if (car.stopsDirty) {
         stopSet.clear();
-        for (let i = 0; i < car.passengers.length; i++) stopSet.add(car.passengers[i].to);
+        car.destStops.clear();
+        car.upCalls.clear();
+        car.downCalls.clear();
+        car.starvedFloor = -1;
+        for (let i = 0; i < car.passengers.length; i++) {
+          const to = car.passengers[i].to;
+          stopSet.add(to);
+          car.destStops.add(to);
+        }
         // Never target hall-call pickup floors when the car is already full or cannot board
         const canBoardMore = !isStandbyEm && car.passengers.length < this.config.capacity;
+        let maxStarvedAge = 60;
         if (canBoardMore && car.assignedCalls.size > 0) {
           for (let i = 0; i < this.waiting.length; i++) {
             const p = this.waiting[i];
@@ -1807,6 +1904,10 @@
               const cType = p.callType || 'passenger';
               if (this.carCanServe(car, p.from, cType) && this.carCanServe(car, p.to, cType)) {
                 stopSet.add(p.from);
+                if (p.dir > 0) car.upCalls.add(p.from);
+                else car.downCalls.add(p.from);
+                const age = this.time - p.spawnTime;
+                if (age > maxStarvedAge) { maxStarvedAge = age; car.starvedFloor = p.from; }
               }
             }
           }
@@ -1837,7 +1938,7 @@
         car.dir = 0; return null;
       }
 
-      // Single zero-allocation pass over stopSet to find nearest above, below, and overall stops
+      // Single zero-allocation pass over directional stop sets (collective-selective control)
       const pos = car.levelPos;
       let minAbove = Infinity, maxBelow = -Infinity, minStop = Infinity, maxStop = -Infinity;
       let nearest = -1, nearestDist = Infinity;
@@ -1850,6 +1951,32 @@
         if (d < nearestDist) { nearestDist = d; nearest = s; }
       }
 
+      let minDestAbove = Infinity, maxDestBelow = -Infinity;
+      for (const s of car.destStops) {
+        if (s >= pos - 0.05 && s < minDestAbove) minDestAbove = s;
+        if (s <= pos + 0.05 && s > maxDestBelow) maxDestBelow = s;
+      }
+      let minUpAbove = Infinity, minUpBelow = Infinity;
+      for (const s of car.upCalls) {
+        if (s >= pos - 0.05 && s < minUpAbove) minUpAbove = s;
+        if (s <= pos + 0.05 && s < minUpBelow) minUpBelow = s;
+      }
+      let maxDownAbove = -Infinity, maxDownBelow = -Infinity;
+      for (const s of car.downCalls) {
+        if (s >= pos - 0.05 && s > maxDownAbove) maxDownAbove = s;
+        if (s <= pos + 0.05 && s > maxDownBelow) maxDownBelow = s;
+      }
+
+      const minUpOrDestAbove = minDestAbove < minUpAbove ? minDestAbove : minUpAbove;
+      const maxDownOrDestBelow = maxDestBelow > maxDownBelow ? maxDestBelow : maxDownBelow;
+
+      // Anti-starvation rescue: empty car goes directly to long-waiting passenger (> 60s)
+      if (!this.config.emergencyActive && algo !== 'SCAN' && car.passengers.length === 0 && car.starvedFloor >= 0 && stopSet.has(car.starvedFloor)) {
+        const sf = car.starvedFloor;
+        car.dir = sf > pos + 0.05 ? 1 : sf < pos - 0.05 ? -1 : 0;
+        return sf;
+      }
+
       if (algo === 'SCAN' && !this.config.emergencyActive) {
         let topAllowed = -1, botAllowed = Infinity;
         for (const a of car.allowedFloors) {
@@ -1858,24 +1985,49 @@
         }
         if (topAllowed < 0) { topAllowed = this.totalFloors - 1; botAllowed = 0; }
         if (car.dir >= 0) {
-          if (minAbove !== Infinity) { car.dir = 1; return minAbove; }
+          if (minUpOrDestAbove !== Infinity) { car.dir = 1; return minUpOrDestAbove; }
+          if (maxDownAbove !== -Infinity) { car.dir = 1; return maxDownAbove; }
           if (pos < topAllowed - 0.05 && car.dir === 1) return topAllowed;
-          car.dir = -1; return maxBelow !== -Infinity ? maxBelow : minStop;
+          car.dir = -1;
+          return maxDownOrDestBelow !== -Infinity ? maxDownOrDestBelow : (minUpBelow !== Infinity ? minUpBelow : minStop);
         } else {
-          if (maxBelow !== -Infinity) { car.dir = -1; return maxBelow; }
+          if (maxDownOrDestBelow !== -Infinity) { car.dir = -1; return maxDownOrDestBelow; }
+          if (minUpBelow !== Infinity) { car.dir = -1; return minUpBelow; }
           if (pos > botAllowed + 0.05) return botAllowed;
-          car.dir = 1; return minAbove !== Infinity ? minAbove : maxStop;
+          car.dir = 1;
+          return minUpOrDestAbove !== Infinity ? minUpOrDestAbove : (maxDownAbove !== -Infinity ? maxDownAbove : maxStop);
         }
       }
 
+      // Collective-selective LOOK/NEAREST/ZONING/DCS/AI:
+      // Rising cars serve up-calls/destinations first; if only down-calls exist above, jump to highest down-call (top-down sweep).
       if (car.dir > 0) {
-        if (minAbove !== Infinity) return minAbove;
-        car.dir = -1; return maxBelow;
+        if (minUpOrDestAbove !== Infinity) return minUpOrDestAbove;
+        if (maxDownAbove !== -Infinity) return maxDownAbove;
+        car.dir = -1;
+        if (maxDownOrDestBelow !== -Infinity) return maxDownOrDestBelow;
+        if (minUpBelow !== Infinity) return minUpBelow;
+        return maxBelow !== -Infinity ? maxBelow : nearest;
       } else if (car.dir < 0) {
-        if (maxBelow !== -Infinity) return maxBelow;
-        car.dir = 1; return minAbove;
+        if (maxDownOrDestBelow !== -Infinity) return maxDownOrDestBelow;
+        if (minUpBelow !== Infinity) return minUpBelow;
+        car.dir = 1;
+        if (minUpOrDestAbove !== Infinity) return minUpOrDestAbove;
+        if (maxDownAbove !== -Infinity) return maxDownAbove;
+        return minAbove !== Infinity ? minAbove : nearest;
       } else {
-        car.dir = nearest > pos ? 1 : nearest < pos ? -1 : 0;
+        if (nearest > pos + 0.05) {
+          car.dir = 1;
+          if (minUpOrDestAbove !== Infinity) return minUpOrDestAbove;
+          if (maxDownAbove !== -Infinity) return maxDownAbove;
+          return nearest;
+        } else if (nearest < pos - 0.05) {
+          car.dir = -1;
+          if (maxDownOrDestBelow !== -Infinity) return maxDownOrDestBelow;
+          if (minUpBelow !== Infinity) return minUpBelow;
+          return nearest;
+        }
+        car.dir = 0;
         return nearest;
       }
     }
@@ -1902,7 +2054,7 @@
               }
             });
           } else {
-            this.recordCompletion((p.priorWait || 0) + legWait, (p.priorRide || 0) + legRide, p.transfers || 0, car.isEmergency);
+            this.recordCompletion((p.priorWait || 0) + legWait, (p.priorRide || 0) + legRide, p.transfers || 0, car.isEmergency, p.originSpawnTime ?? p.spawnTime);
             if (this.config.emergencyActive) this.emergencyEvacuatedCount++;
           }
           exited++;
@@ -1916,12 +2068,34 @@
       const overflowToReassign = [];
       const allowBoarding = !(this.config.emergencyActive && !car.isEmergency) &&
         !(car.isEmergency && !this.config.emergencyActive && this.config.emergencyNormalMode === 'standby');
+
+      // Collective-selective turnaround: only board opposite-direction callers when no stops remain further ahead in car.dir
+      const furtherAhead = !this.config.emergencyActive && this.hasFurtherStopsInDir(car, floorLvl);
+      let boardDir = furtherAhead ? car.dir : (car.passengers.length > 0 ? (car.passengers[0].to > floorLvl ? 1 : -1) : 0);
+      if (allowBoarding && boardDir === 0 && !this.config.emergencyActive) {
+        // Pick direction of oldest eligible waiter at this floor (prefer opposite turnaround direction when tied)
+        let bestWaiterDir = 0, bestAge = -1;
+        for (const p of this.waiting) {
+          if (p.from !== floorLvl) continue;
+          const cType = p.callType || 'passenger';
+          if (!this.carCanServe(car, p.from, cType) || !this.carCanServe(car, p.to, cType)) continue;
+          if (this.config.algorithm === 'DCS' && p.assignedCar !== car.id && car.passengers.length > 0) continue;
+          const age = this.time - p.spawnTime + (car.dir !== 0 && p.dir === -car.dir ? 5 : 0);
+          if (age > bestAge) { bestAge = age; bestWaiterDir = p.dir; }
+        }
+        if (bestWaiterDir !== 0) {
+          boardDir = bestWaiterDir;
+          car.dir = boardDir;
+        }
+      }
+
       for (const p of this.waiting) {
         const cType = p.callType || 'passenger';
         const canServeRoute = this.carCanServe(car, p.from, cType) && this.carCanServe(car, p.to, cType);
-        const dcsFreeMatch = this.config.algorithm === 'DCS' && (car.dir === 0 || car.dir === p.dir) && (car.stops.has(p.to) || car.passengers.length === 0);
-        const canTake = allowBoarding && p.from === floorLvl && canServeRoute && car.passengers.length < this.config.capacity &&
-          (p.assignedCar === car.id || dcsFreeMatch || (this.config.algorithm !== 'DCS' && (car.dir === 0 || car.dir === p.dir)));
+        const dirOk = this.config.emergencyActive || boardDir === 0 || p.dir === boardDir;
+        const dcsFreeMatch = this.config.algorithm === 'DCS' && dirOk && (car.stops.has(p.to) || car.passengers.length === 0);
+        const canTake = allowBoarding && p.from === floorLvl && canServeRoute && dirOk && car.passengers.length < this.config.capacity &&
+          (p.assignedCar === car.id || dcsFreeMatch || this.config.algorithm !== 'DCS');
         if (canTake) {
           p.boardTime = this.time;
           this.recordFloorBoardWait(p.from, this.time - p.spawnTime);
@@ -1932,8 +2106,9 @@
           p.assignedCar = car.id; car.assignedCalls.delete(p.id);
           car.passengers.push(p); car.stops.add(p.to); boarded++;
         } else {
-          // If car is full (or cannot take this floor's assigned waiter), release so car leaves and another car serves them
-          if (p.from === floorLvl && p.assignedCar === car.id) {
+          // Release if car is full or cannot serve; keep assignment if bypassed solely because car is continuing in opposite direction
+          const bypassedForOppositeDir = allowBoarding && p.from === floorLvl && canServeRoute && !dirOk && furtherAhead;
+          if (p.from === floorLvl && p.assignedCar === car.id && !bypassedForOppositeDir) {
             car.assignedCalls.delete(p.id);
             p.assignedCar = null;
             overflowToReassign.push(p);
@@ -1963,12 +2138,13 @@
       if (car.passengers.some(p => p.to === floorLvl)) return true;
       const isStandbyEm = !this.config.emergencyActive && car.isEmergency && this.config.emergencyNormalMode === 'standby';
       if (isStandbyEm || car.passengers.length >= this.config.capacity) return false;
+      const further = !this.config.emergencyActive && this.hasFurtherStopsInDir(car, floorLvl);
       return this.waiting.some(p => {
         const cType = p.callType || 'passenger';
-        return p.from === floorLvl &&
-          this.carCanServe(car, p.from, cType) &&
-          this.carCanServe(car, p.to, cType) &&
-          (p.assignedCar === car.id || car.dir === 0 || car.dir === p.dir);
+        if (p.from !== floorLvl) return false;
+        if (!this.carCanServe(car, p.from, cType) || !this.carCanServe(car, p.to, cType)) return false;
+        if (further && car.dir !== 0 && p.dir !== car.dir) return false;
+        return p.assignedCar === car.id || car.dir === 0 || car.dir === p.dir || !further;
       });
     }
 
@@ -2095,11 +2271,12 @@
             for (let i = this.waiting.length - 1; i >= 0; i--) {
               const p = this.waiting[i];
               const cType = p.callType || 'passenger';
-              if (p.from === lvl && p.assignedCar === car.id && this.carCanServe(car, p.from, cType) && this.carCanServe(car, p.to, cType) && car.passengers.length < this.config.capacity) {
+              if (p.from === lvl && p.assignedCar === car.id && (this.config.emergencyActive || car.dir === 0 || car.dir === p.dir) && this.carCanServe(car, p.from, cType) && this.carCanServe(car, p.to, cType) && car.passengers.length < this.config.capacity) {
                 p.boardTime = this.time;
                 this.recordFloorBoardWait(p.from, this.time - p.spawnTime);
                 car.assignedCalls.delete(p.id);
                 car.passengers.push(p); car.stops.add(p.to); car.stopsDirty = true; this.waiting.splice(i, 1);
+                if (car.dir === 0) car.dir = p.dir;
               }
             }
           }
@@ -2169,7 +2346,8 @@
         return {
           key: s.key, color: s.color,
           served: b.served,
-          avgWait: b.served > 0 ? b.waitSum / b.served : 0,
+          waitCount: b.waitCount,
+          avgWait: b.waitCount > 0 ? b.waitSum / b.waitCount : 0,
           maxWait: b.maxWait,
           avgRide: b.served > 0 ? b.rideSum / b.served : 0,
           energyKwh: b.energyWh / 1000
@@ -2178,14 +2356,16 @@
       const hours = this.scheduleStats.hours.map(h => ({
         hour: h.hour,
         served: h.served,
-        avgWait: h.served > 0 ? h.waitSum / h.served : 0,
+        waitCount: h.waitCount,
+        avgWait: h.waitCount > 0 ? h.waitSum / h.waitCount : 0,
         maxWait: h.maxWait,
         energyKwh: h.energyWh / 1000
       }));
       const daysList = this.scheduleStats.days.map(d => ({
         dayNum: d.dayNum, dow: d.dow, isWeekend: d.isWeekend,
         served: d.served,
-        avgWait: d.served > 0 ? d.waitSum / d.served : 0,
+        waitCount: d.waitCount,
+        avgWait: d.waitCount > 0 ? d.waitSum / d.waitCount : 0,
         maxWait: d.maxWait,
         avgRide: d.served > 0 ? d.rideSum / d.served : 0,
         energyKwh: d.energyWh / 1000
@@ -3186,7 +3366,7 @@
     setText('t-cam-overview', t.camOverview); setText('t-cam-lobby', t.camLobby);
     setText('t-cam-basement', t.camBasement); setText('t-cam-front', t.camFront);
     setText('btn-autorotate', t.camAuto);
-    setText('t-sec-scen', t.secScen); setText('btn-export-json', t.btnExport); setText('btn-import-json', t.btnImport);
+    setText('t-sec-scen', t.secScen); setText('btn-export-json', t.btnExport); setText('btn-import-json', t.btnImport); setText('btn-factory-reset', t.btnFactoryReset);
     setText('t-scen-office', t.scenOffice); setText('t-scen-mixed', t.scenMixed); setText('t-scen-hosp', t.scenHosp);
     setText('t-hint', t.hint);
     setText('t-leg-up', t.legUp); setText('t-leg-down', t.legDown);
@@ -3223,6 +3403,13 @@
     setText('t-period-1d', t.period1d); setText('t-period-7d', t.period7d); setText('t-period-30d', t.period30d);
     setText('btn-sched-live', sim.config.scheduleEnabled ? t.schedLiveStop : t.schedLiveStart);
     setText('btn-sched-fast', t.schedFastBtn); setText('btn-sched-cancel', t.schedCancel);
+    setText('btn-sched-compare6', t.schedCmpBtn);
+    setText('t-jump-am', t.jumpAm); setText('t-jump-lunch', t.jumpLunch);
+    setText('t-jump-pm', t.jumpPm); setText('t-jump-night', t.jumpNight);
+    setText('t-sched-cmp-title', t.schedCmpTitle); setText('btn-close-sched-cmp', t.close);
+    setText('btn-sched-csv', t.schedCsvBtn);
+    const repExpanded = document.getElementById('sched-report-wrap')?.classList.contains('sched-expanded');
+    setText('btn-sched-expand', repExpanded ? t.schedCollapse : t.schedExpand);
     setText('btn-close-sched-report', t.close);
     setText('t-sched-wait-chart', t.schedWaitChart);
     setText('t-sched-tput-chart', t.schedTputChart(lastScheduleReport?.days || selectedScheduleDays));
@@ -3438,6 +3625,7 @@
   let lastScheduleReport = null;
   let hoveredSchedHour = null;
   let fastRunCancelToken = null;
+  let showingFastRunReport = false;
 
   function drawScheduleHourlyCharts(report) {
     if (!report || !report.hours || report.hours.length === 0) return;
@@ -3530,7 +3718,7 @@
       for (let hr = 0; hr < 24; hr++) {
         const x = padL + (hr + 0.5) * bw;
         const y = padT + ph - (hours[hr].avgWait / maxWait) * ph;
-        pts.push({ hr, x, y, val: hours[hr].avgWait, served: hours[hr].served });
+        pts.push({ hr, x, y, val: hours[hr].avgWait, served: hours[hr].served, waitCount: hours[hr].waitCount ?? hours[hr].served });
       }
       // Shaded area
       ctx.beginPath();
@@ -3553,7 +3741,7 @@
         ctx.beginPath(); ctx.moveTo(hp.x, padT); ctx.lineTo(hp.x, padT + ph); ctx.stroke(); ctx.restore();
       }
       for (const pt of pts) {
-        if (pt.served === 0) continue;
+        if (pt.waitCount === 0 && pt.served === 0) continue;
         const isHov = pt.hr === hoveredSchedHour;
         const isPeak = pt.hr === peakWaitHr && peakWaitVal > 0;
         ctx.beginPath();
@@ -3856,7 +4044,7 @@
     },
     gemini: {
       defaultUrl: isHttpOrigin ? '/api/gemini' : 'https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent',
-      models: ['gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-4-argon', 'gemini-4-carbon', 'gemini-2.5-flash-lite'],
+      models: ['gemini-2.5-flash', 'gemini-2.5-pro', 'gemini-2.5-flash-lite', 'gemini-2.0-flash'],
       efforts: [
         { val: 'LOW', label: 'LOW (Fast · Recommended)' },
         { val: 'MEDIUM', label: 'MEDIUM (Balanced)' },
@@ -3950,7 +4138,10 @@
           maxOutputTokens: 2048
         }
       };
-      if (model.startsWith('gemini-3') || model.startsWith('gemini-4')) {
+      if (model.startsWith('gemini-2.5')) {
+        const budgetMap = { LOW: 1024, MEDIUM: 4096, HIGH: 8192 };
+        geminiBody.generationConfig.thinkingConfig = { thinkingBudget: budgetMap[effort] ?? 1024 };
+      } else if (model.startsWith('gemini-3') || model.startsWith('gemini-4')) {
         geminiBody.generationConfig.thinkingConfig = { thinkingLevel: effort };
       }
       return { model, payload: geminiBody };
@@ -4310,6 +4501,58 @@
     reader.readAsText(file);
   });
 
+  document.getElementById('btn-factory-reset')?.addEventListener('click', () => {
+    if (fastRunCancelToken) fastRunCancelToken.cancelled = true;
+    if (_saveTimer) { clearTimeout(_saveTimer); _saveTimer = null; }
+    try {
+      localStorage.removeItem(STORAGE_KEY);
+      for (const oldKey of LEGACY_STORAGE_KEYS) localStorage.removeItem(oldKey);
+    } catch {}
+    document.getElementById('sched-report-wrap')?.classList.remove('sched-expanded');
+    document.getElementById('sched-report-wrap')?.classList.add('hidden');
+    document.getElementById('sched-modal-backdrop')?.classList.add('hidden');
+    document.getElementById('sched-compare-wrap')?.classList.add('hidden');
+    document.getElementById('benchmark-box')?.classList.add('hidden');
+    sim.config.aboveFloors = 15;
+    sim.config.basementFloors = 3;
+    sim.config.includeRooftop = true;
+    sim.config.floorHeight = 3.6;
+    sim.config.elevatorCount = 4;
+    sim.config.emergencyElevatorCount = 1;
+    sim.config.emergencyNormalMode = 'separate';
+    sim.config.emergencyCallRatio = 15;
+    sim.config.buildingTemplate = 'office';
+    sim.config.maxSpeed = 3.6;
+    sim.config.capacity = 12;
+    sim.config.trafficPattern = 'morning';
+    sim.config.arrivalRatePerMin = 36;
+    sim.config.algorithm = 'LOOK';
+    sim.config.emergencyActive = false;
+    sim.config.scheduleEnabled = false;
+    sim.config.scheduleDays = 1;
+    sim.config.aiPolicy = { ...DEFAULT_AI_POLICY };
+    sim.config.floorMeta = null;
+    sim.config.carConfigs = null;
+    selectedScheduleDays = 1;
+    document.querySelectorAll('.sched-period-btn').forEach(b => b.setAttribute('data-active', String(Number(b.dataset.period) === 1)));
+    setSimSpeed(1, false);
+    const ctEl = document.getElementById('call-type');
+    const mBtn = document.getElementById('btn-manual-call');
+    if (ctEl) ctEl.value = 'passenger';
+    if (mBtn) { mBtn.classList.remove('btn-danger'); mBtn.classList.add('btn-primary'); mBtn.setAttribute('data-active', 'false'); }
+    aiProvider = 'exaone';
+    providerSaved.exaone = { url: AI_PROVIDERS.exaone.defaultUrl, model: AI_PROVIDERS.exaone.models[0], effort: 'low', key: '' };
+    providerSaved.gemini = { url: AI_PROVIDERS.gemini.defaultUrl, model: AI_PROVIDERS.gemini.models[0], effort: 'LOW', key: '' };
+    syncProviderUI(true);
+    syncSlidersFromConfig();
+    updateTrafficButtons();
+    rebuildBuilding(true, false);
+    renderAlgorithmList();
+    updateScheduleLiveUI();
+    refreshTelemetryUI();
+    sim.addLog(T().logFactoryReset);
+  });
+
   document.getElementById('inp-above').addEventListener('input', e => { sim.config.aboveFloors = Number(e.target.value); rebuildBuilding(true, true); saveStateToStorage(); });
   document.getElementById('inp-basement').addEventListener('input', e => { sim.config.basementFloors = Number(e.target.value); rebuildBuilding(true, true); saveStateToStorage(); });
   document.getElementById('inp-floor-h').addEventListener('input', e => { sim.config.floorHeight = Number(e.target.value); updateHeaderBadges(); scene.fitPreset('overview', sim); saveStateToStorage(); });
@@ -4415,6 +4658,7 @@
       setSimSpeed(selectedScheduleDays === 1 ? 100 : selectedScheduleDays === 7 ? 500 : 1000);
     }
     isPlaying = true;
+    showingFastRunReport = false;
     document.getElementById('btn-play').textContent = T().pause;
     updateScheduleLiveUI();
     updateHeaderBadges();
@@ -4433,14 +4677,17 @@
     const progBar = document.getElementById('sched-progress-bar');
     const progTxt = document.getElementById('sched-progress-text');
     const fastBtn = document.getElementById('btn-sched-fast');
+    const cmpBtn = document.getElementById('btn-sched-compare6');
     progWrap.classList.remove('hidden');
     fastBtn.disabled = true;
+    if (cmpBtn) cmpBtn.disabled = true;
     const stepDt = days >= 30 ? 0.45 : days >= 7 ? 0.35 : 0.25;
 
     function runChunk() {
       if (token.cancelled) {
         progWrap.classList.add('hidden');
         fastBtn.disabled = false;
+        if (cmpBtn) cmpBtn.disabled = false;
         return;
       }
       const t0 = performance.now();
@@ -4455,8 +4702,11 @@
       if (runner.scheduleDone || runner.time >= targetSec) {
         progWrap.classList.add('hidden');
         fastBtn.disabled = false;
+        if (cmpBtn) cmpBtn.disabled = false;
+        showingFastRunReport = true;
         const report = runner.getScheduleReport();
         renderScheduleReport(report);
+        document.getElementById('sched-report-wrap')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
         sim.addLog(T().logSchedDone(days, report.totalServed, report.avgWait));
         return;
       }
@@ -4465,10 +4715,183 @@
     setTimeout(runChunk, 0);
   });
 
+  document.getElementById('btn-sched-compare6')?.addEventListener('click', () => {
+    if (fastRunCancelToken) fastRunCancelToken.cancelled = true;
+    const token = { cancelled: false };
+    fastRunCancelToken = token;
+    const progWrap = document.getElementById('sched-progress-wrap');
+    const progBar = document.getElementById('sched-progress-bar');
+    const progTxt = document.getElementById('sched-progress-text');
+    const fastBtn = document.getElementById('btn-sched-fast');
+    const cmpBtn = document.getElementById('btn-sched-compare6');
+    const cmpWrap = document.getElementById('sched-compare-wrap');
+    const cmpBody = document.getElementById('sched-compare-body');
+    progWrap.classList.remove('hidden');
+    if (fastBtn) fastBtn.disabled = true;
+    if (cmpBtn) cmpBtn.disabled = true;
+
+    const targetSec = 86400;
+    const results = [];
+    let algoIdx = 0;
+    let runner = createScheduleSim({ ...sim.config, algorithm: ALGO_IDS[0] }, 1, 202612);
+
+    function renderSchedCompare6() {
+      const t = T();
+      cmpWrap.classList.remove('hidden');
+      const cols = t.schedCmpCols;
+      const bestWait = Math.min(...results.map(r => r.avgWait));
+      const rows = [`
+        <div class="sched-cmp-row muted" style="font-family:inherit;font-weight:600;">
+          <span>${cols[0]}</span><span style="text-align:right;">${cols[1]}</span><span style="text-align:right;">${cols[2]}</span><span style="text-align:right;">${cols[3]}</span><span style="text-align:right;">${cols[4]}</span>
+        </div>
+      `];
+      for (const r of results) {
+        const isBest = Math.abs(r.avgWait - bestWait) < 0.05;
+        rows.push(`
+          <div class="sched-cmp-row" style="${isBest ? 'color:#10b981;font-weight:700;' : ''}">
+            <span>${r.id}${isBest ? ' ★' : ''}</span>
+            <span style="text-align:right;">${r.avgWait.toFixed(1)}s</span>
+            <span style="text-align:right;" class="muted">${r.maxWait.toFixed(0)}s</span>
+            <span style="text-align:right;">${r.served.toLocaleString()}</span>
+            <span style="text-align:right;" class="muted">${r.energyKwh.toFixed(1)}</span>
+          </div>
+        `);
+      }
+      cmpBody.innerHTML = rows.join('');
+      cmpWrap.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+
+    function runCmpChunk() {
+      if (token.cancelled) {
+        progWrap.classList.add('hidden');
+        if (fastBtn) fastBtn.disabled = false;
+        if (cmpBtn) cmpBtn.disabled = false;
+        return;
+      }
+      const t0 = performance.now();
+      while (!runner.scheduleDone && runner.time < targetSec) {
+        runner.stepFast(0.25);
+        if (performance.now() - t0 > 14) break;
+      }
+      const overallPct = Math.min(100, Math.round(((algoIdx + Math.min(1, runner.time / targetSec)) / ALGO_IDS.length) * 100));
+      progBar.style.width = `${overallPct}%`;
+      progTxt.textContent = T().schedCmpProg(algoIdx + 1, ALGO_IDS.length, ALGO_IDS[algoIdx]);
+
+      if (runner.scheduleDone || runner.time >= targetSec) {
+        const rep = runner.getScheduleReport();
+        results.push({ id: ALGO_IDS[algoIdx], avgWait: rep.avgWait, maxWait: rep.maxWait, served: rep.totalServed, energyKwh: rep.totalEnergyKwh });
+        algoIdx++;
+        if (algoIdx >= ALGO_IDS.length) {
+          progWrap.classList.add('hidden');
+          if (fastBtn) fastBtn.disabled = false;
+          if (cmpBtn) cmpBtn.disabled = false;
+          renderSchedCompare6();
+          return;
+        }
+        runner = createScheduleSim({ ...sim.config, algorithm: ALGO_IDS[algoIdx] }, 1, 202612);
+      }
+      setTimeout(runCmpChunk, 0);
+    }
+    setTimeout(runCmpChunk, 0);
+  });
+
+  document.getElementById('btn-close-sched-cmp')?.addEventListener('click', () => {
+    document.getElementById('sched-compare-wrap')?.classList.add('hidden');
+  });
+
+  document.querySelectorAll('.sched-jump-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const targetHour = Number(btn.dataset.jumpH);
+      if (!Number.isFinite(targetHour)) return;
+      const offsetSec = ((targetHour - 7 + 24) % 24) * 3600;
+      sim.config.scheduleEnabled = true;
+      sim.config.scheduleDays = selectedScheduleDays;
+      sim.config.emergencyActive = false;
+      sim.reset(Math.floor(Math.random() * 100000));
+      sim.time = offsetSec;
+      sim._cachedSchedMin = -1;
+      const sc = getScheduleStateAt(sim.time, sim.config.buildingTemplate, sim.getTotalOccupants());
+      sim.currentSchedule = sc;
+      sim.config.trafficPattern = sc.pattern;
+      sim.lastScheduleSlotKey = sc.slotKey;
+      sim.lastScheduleDayIdx = sc.dayIdx;
+      sim.ensureScheduleDay(sc.dayIdx, sc.dow, sc.isWeekend);
+      trendHistory = []; trendMarkers = []; lastTrendSample = sim.time;
+      const seedCount = clamp(Math.round(sc.ratePerMin * 0.45), 2, 10);
+      for (let i = 0; i < seedCount; i++) {
+        const { from, to } = sim.sampleOriginDest();
+        sim.spawnPassenger(from, to);
+      }
+      isPlaying = true;
+      showingFastRunReport = false;
+      document.getElementById('btn-play').textContent = T().pause;
+      const hhmm = `${String(sc.hour).padStart(2, '0')}:00`;
+      const slotShort = T().schedSlotShort[sc.slotKey] || sc.slotKey;
+      sim.addLog(T().logJumpTime(hhmm, slotShort));
+      updateTrafficButtons();
+      updateScheduleLiveUI();
+      updateHeaderBadges();
+      refreshTelemetryUI();
+    });
+  });
+
+  function setScheduleReportExpanded(expanded) {
+    const wrap = document.getElementById('sched-report-wrap');
+    const backdrop = document.getElementById('sched-modal-backdrop');
+    const btn = document.getElementById('btn-sched-expand');
+    if (!wrap) return;
+    wrap.classList.toggle('sched-expanded', expanded);
+    if (backdrop) backdrop.classList.toggle('hidden', !expanded);
+    if (btn) btn.textContent = expanded ? T().schedCollapse : T().schedExpand;
+    if (lastScheduleReport) requestAnimationFrame(() => drawScheduleHourlyCharts(lastScheduleReport));
+  }
+
+  document.getElementById('btn-sched-expand')?.addEventListener('click', () => {
+    const wrap = document.getElementById('sched-report-wrap');
+    if (!wrap) return;
+    setScheduleReportExpanded(!wrap.classList.contains('sched-expanded'));
+  });
+  document.getElementById('sched-modal-backdrop')?.addEventListener('click', () => setScheduleReportExpanded(false));
+  window.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && document.getElementById('sched-report-wrap')?.classList.contains('sched-expanded')) {
+      setScheduleReportExpanded(false);
+    }
+  });
+
+  document.getElementById('btn-sched-csv')?.addEventListener('click', () => {
+    const rep = lastScheduleReport;
+    if (!rep) return;
+    const esc = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    const lines = [];
+    lines.push(['Section', 'Key', 'Served', 'AvgWaitSec', 'MaxWaitSec', 'AvgRideSec', 'EnergyKwh', 'Extra'].map(esc).join(','));
+    lines.push(['Summary', `${rep.days}d_${rep.algorithm}`, rep.totalServed, rep.avgWait.toFixed(2), rep.maxWait.toFixed(2), rep.avgRide.toFixed(2), rep.totalEnergyKwh.toFixed(3), `emServed=${rep.emServed}`].map(esc).join(','));
+    for (const h of rep.hours) {
+      lines.push(['Hourly', `${String(h.hour).padStart(2, '0')}:00`, h.served, h.avgWait.toFixed(2), h.maxWait.toFixed(2), '', h.energyKwh.toFixed(3), `waitCount=${h.waitCount ?? h.served}`].map(esc).join(','));
+    }
+    for (const s of rep.slots) {
+      lines.push(['Slot', s.key, s.served, s.avgWait.toFixed(2), s.maxWait.toFixed(2), s.avgRide.toFixed(2), s.energyKwh.toFixed(3), ''].map(esc).join(','));
+    }
+    if (rep.daysList && rep.daysList.length > 1) {
+      for (const d of rep.daysList) {
+        lines.push(['Day', `D${d.dayNum}`, d.served, d.avgWait.toFixed(2), d.maxWait.toFixed(2), d.avgRide.toFixed(2), d.energyKwh.toFixed(3), d.isWeekend ? 'Weekend' : 'Weekday'].map(esc).join(','));
+      }
+    }
+    for (const f of rep.topFloors || []) {
+      lines.push(['TopFloor', f.label, f.samples, f.avgWait.toFixed(2), '', '', '', `${f.usage}|demand=${f.demand}`].map(esc).join(','));
+    }
+    const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = `elevator-stats-${rep.days}d-${rep.algorithm}.csv`;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  });
+
   document.getElementById('btn-sched-cancel')?.addEventListener('click', () => {
     if (fastRunCancelToken) fastRunCancelToken.cancelled = true;
   });
   document.getElementById('btn-close-sched-report')?.addEventListener('click', () => {
+    setScheduleReportExpanded(false);
     document.getElementById('sched-report-wrap').classList.add('hidden');
   });
 
@@ -4651,7 +5074,7 @@
     }
     scene.render(sim, realDt);
     if (ts - lastUIUpdate > 160) { lastUIUpdate = ts; refreshTelemetryUI(); drawTrendChart(); }
-    if (sim.config.scheduleEnabled && isPlaying && (ts - lastLiveReportUI > 900)) {
+    if (sim.config.scheduleEnabled && isPlaying && !showingFastRunReport && (ts - lastLiveReportUI > 900)) {
       lastLiveReportUI = ts;
       const wrap = document.getElementById('sched-report-wrap');
       if (wrap && !wrap.classList.contains('hidden')) renderScheduleReport(sim.getScheduleReport());

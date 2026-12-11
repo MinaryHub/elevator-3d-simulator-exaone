@@ -393,6 +393,53 @@ test('Auto-Schedule scales traffic realistically to building occupants (includin
   assert.ok(smallByKey.overtime.avgWait < 35 && smallByKey.night.avgWait < 35, `193-occ overtime/night wait must stay calm (<35s), got overtime=${smallByKey.overtime.avgWait.toFixed(1)}s night=${smallByKey.night.avgWait.toFixed(1)}s`);
 });
 
+test('Collective-selective anti-starvation serves upper floors during down-peak and attributes wait to call-origin hour', () => {
+  // Part A: Heavy down-peak saturation with crowded lower floors (2F-4F) + upper floor (12F/RF) callers
+  const sim = new simMod.ElevatorSimulation({
+    aboveFloors: 12, basementFloors: 0, includeRooftop: true,
+    elevatorCount: 2, emergencyElevatorCount: 0, capacity: 8,
+    trafficPattern: 'evening', arrivalRatePerMin: 0, algorithm: 'LOOK'
+  }, 314);
+  // Start both cars empty at 1F
+  for (const c of sim.elevators) { c.levelPos = 0; c.dir = 0; c.state = 'IDLE'; }
+  const topLvl = sim.totalFloors - 1; // RF (13th level, index 12)
+  // Spawn 16 down-bound passengers at 2F & 3F and 4 down-bound passengers at RF (topLvl)
+  for (let i = 0; i < 8; i++) sim.spawnPassenger(1, 0); // 2F -> 1F
+  for (let i = 0; i < 8; i++) sim.spawnPassenger(2, 0); // 3F -> 1F
+  const topPax = [];
+  for (let i = 0; i < 4; i++) topPax.push(sim.spawnPassenger(topLvl, 0)); // RF -> 1F
+  // Keep refilling 2F every 12s to simulate relentless lower-floor down-peak pressure
+  for (let step = 0; step < 1200; step++) {
+    if (step > 0 && step % 120 === 0 && step <= 600) {
+      for (let k = 0; k < 4; k++) sim.spawnPassenger(1, 0);
+    }
+    sim.step(0.1);
+  }
+  const allTopArrived = topPax.every(p => p.arriveTime !== null);
+  assert.equal(allTopArrived, true, 'RF upper-floor passengers must not be starved by crowded lower floors');
+  const maxTopWait = Math.max(...topPax.map(p => (p.boardTime ?? sim.time) - p.spawnTime));
+  assert.ok(maxTopWait < 60, `collective-selective top-down sweep should board RF quickly (<60s), got ${maxTopWait.toFixed(1)}s`);
+
+  // Part B: Call-time wait attribution across an hour boundary (18:55 call -> 19:05 completion)
+  const schedSim = new simMod.ElevatorSimulation({
+    aboveFloors: 10, basementFloors: 0, includeRooftop: false,
+    elevatorCount: 1, emergencyElevatorCount: 0,
+    scheduleEnabled: true, scheduleDays: 1, algorithm: 'LOOK'
+  }, 77);
+  // 07:00 = t=0 -> 18:55 = 11h55m = 42900s; 19:05 = 12h05m = 43500s
+  const callSec = 11 * 3600 + 55 * 60;
+  const doneSec = 12 * 3600 + 5 * 60;
+  schedSim.time = doneSec;
+  schedSim.currentSchedule = simMod.getScheduleStateAt(doneSec, 'office', schedSim.getTotalOccupants());
+  schedSim.recordCompletion(420, 15, 0, false, callSec);
+  const rep = schedSim.getScheduleReport();
+  assert.equal(rep.hours[18].waitCount, 1, 'wait sample must be credited to call-origin hour (18h)');
+  assert.equal(rep.hours[18].avgWait, 420, '18h avgWait must reflect the 420s wait from the 18:55 call');
+  assert.equal(rep.hours[19].served, 1, 'throughput must be credited to completion hour (19h)');
+  assert.equal(rep.hours[19].waitCount, 0, '19h waitCount must not be polluted by 18:55 call backlog');
+  assert.equal(rep.hours[19].avgWait, 0, '19h avgWait must stay 0 when no calls originated in 19h');
+});
+
 function createMockRes() {
   const headers = {};
   const res = {
@@ -412,53 +459,62 @@ for (const [name, relPath] of [['EXAONE proxy', '../api/exaone.js'], ['Gemini pr
   test(`${name} enforces method, origin, API key, payload size, and rate limit`, async () => {
     const mod = await import(relPath);
     const handler = mod.default;
+    const savedExaoneKey = process.env.EXAONE_API_KEY;
+    const savedGeminiKey = process.env.GEMINI_API_KEY;
+    delete process.env.EXAONE_API_KEY;
+    delete process.env.GEMINI_API_KEY;
 
-    // 1. Disallowed cross-origin -> 403
-    const res403 = createMockRes();
-    await handler({ method: 'POST', headers: { host: 'sim.vercel.app', origin: 'https://evil.example' }, body: {} }, res403);
-    assert.equal(res403.statusCode, 403);
+    try {
+      // 1. Disallowed cross-origin -> 403
+      const res403 = createMockRes();
+      await handler({ method: 'POST', headers: { host: 'sim.vercel.app', origin: 'https://evil.example' }, body: {} }, res403);
+      assert.equal(res403.statusCode, 403);
 
-    // 2. OPTIONS preflight same-origin -> 204
-    const res204 = createMockRes();
-    await handler({ method: 'OPTIONS', headers: { host: 'sim.vercel.app', origin: 'https://sim.vercel.app' } }, res204);
-    assert.equal(res204.statusCode, 204);
+      // 2. OPTIONS preflight same-origin -> 204
+      const res204 = createMockRes();
+      await handler({ method: 'OPTIONS', headers: { host: 'sim.vercel.app', origin: 'https://sim.vercel.app' } }, res204);
+      assert.equal(res204.statusCode, 204);
 
-    // 3. GET -> 405
-    const res405 = createMockRes();
-    await handler({ method: 'GET', headers: { host: 'sim.vercel.app' } }, res405);
-    assert.equal(res405.statusCode, 405);
+      // 3. GET -> 405
+      const res405 = createMockRes();
+      await handler({ method: 'GET', headers: { host: 'sim.vercel.app' } }, res405);
+      assert.equal(res405.statusCode, 405);
 
-    // 4. Missing API key -> 401
-    const res401 = createMockRes();
-    await handler({
-      method: 'POST',
-      headers: { host: 'sim.vercel.app', 'x-forwarded-for': `10.0.0.${name.length}` },
-      body: { model: 'test' }
-    }, res401);
-    assert.equal(res401.statusCode, 401);
+      // 4. Missing API key -> 401
+      const res401 = createMockRes();
+      await handler({
+        method: 'POST',
+        headers: { host: 'sim.vercel.app', 'x-forwarded-for': `10.0.0.${name.length}` },
+        body: { model: 'test' }
+      }, res401);
+      assert.equal(res401.statusCode, 401);
 
-    // 5. Oversized payload (>64KB) -> 413
-    const res413 = createMockRes();
-    await handler({
-      method: 'POST',
-      headers: {
-        host: 'sim.vercel.app',
-        authorization: 'Bearer dummy-test-key',
-        'x-goog-api-key': 'dummy-test-key',
-        'x-forwarded-for': `10.0.1.${name.length}`
-      },
-      body: { pad: 'x'.repeat(70 * 1024) }
-    }, res413);
-    assert.equal(res413.statusCode, 413);
+      // 5. Oversized payload (>64KB) -> 413
+      const res413 = createMockRes();
+      await handler({
+        method: 'POST',
+        headers: {
+          host: 'sim.vercel.app',
+          authorization: 'Bearer dummy-test-key',
+          'x-goog-api-key': 'dummy-test-key',
+          'x-forwarded-for': `10.0.1.${name.length}`
+        },
+        body: { pad: 'x'.repeat(70 * 1024) }
+      }, res413);
+      assert.equal(res413.statusCode, 413);
 
-    // 6. Rate limit (>20 req/min/IP) -> 429 + Retry-After
-    const ip = `10.0.2.${name.length}`;
-    let lastRes;
-    for (let i = 0; i < 21; i++) {
-      lastRes = createMockRes();
-      await handler({ method: 'POST', headers: { host: 'sim.vercel.app', 'x-forwarded-for': ip }, body: {} }, lastRes);
+      // 6. Rate limit (>20 req/min/IP) -> 429 + Retry-After
+      const ip = `10.0.2.${name.length}`;
+      let lastRes;
+      for (let i = 0; i < 21; i++) {
+        lastRes = createMockRes();
+        await handler({ method: 'POST', headers: { host: 'sim.vercel.app', 'x-forwarded-for': ip }, body: {} }, lastRes);
+      }
+      assert.equal(lastRes.statusCode, 429);
+      assert.ok(Number(lastRes.headers['retry-after']) >= 1);
+    } finally {
+      if (savedExaoneKey !== undefined) process.env.EXAONE_API_KEY = savedExaoneKey;
+      if (savedGeminiKey !== undefined) process.env.GEMINI_API_KEY = savedGeminiKey;
     }
-    assert.equal(lastRes.statusCode, 429);
-    assert.ok(Number(lastRes.headers['retry-after']) > 0);
   });
 }

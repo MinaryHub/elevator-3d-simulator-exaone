@@ -2,10 +2,10 @@
   <img src="./icons/icon-192.png" alt="3D Elevator Simulator Icon" width="96" height="96" />
 </p>
 
-<h1 align="center">3D Elevator Simulator · EXAONE AI</h1>
+<h1 align="center">3D Elevator Simulator · EXAONE &amp; Gemini AI</h1>
 
 <p align="center">
-  Interactive 3D WebGL elevator traffic simulator with above-ground &amp; underground building height controls, emergency/firefighter elevators, per-car serviceable floor restrictions, per-floor usage &amp; occupant density, 6 dispatch algorithms, EN/KR bilingual UI (English default), and LG EXAONE API efficiency optimization.
+  Interactive 3D WebGL elevator traffic simulator with above-ground, rooftop lounge (<code>RF</code>) &amp; underground building controls, separate-button emergency/firefighter elevators, per-car serviceable floor restrictions, per-floor usage &amp; occupant density, 1-day/1-week/1-month occupant-scaled Auto-Schedule analytics, 6 collective-selective dispatch algorithms, EN/KR bilingual UI, and EXAONE &amp; Gemini AI optimization.
 </p>
 
 <p align="center">
@@ -18,17 +18,21 @@
 
 ## Features
 
-- **3D Architectural WebGL Viewport & Follow Camera**: Real-time 3D building with adjustable above-ground floors (`3F–36F`), subterranean basement cutaway (`0–B8`), floor-to-floor height (`2.8m–5.0m`), usage-colored floor slabs, hoist cables, counterweights, sliding doors, animated passengers, and **3D Follow Camera** (`Follow: E1..EM2`) to smoothly track any moving elevator car.
-- **Emergency / Firefighter Elevators (`EM1–EM2`)**: Add `0–2` crimson fire-rated emergency cars (`Assist All Floors` or `1F Standby` during normal operation). Activate **Emergency Mode** to immediately clear `1F` lobby queues, recall regular passenger cars to `1F`, dispatch emergency cars across all floors, and display a live **Evacuation Complete** elapsed timer once all passengers are safely evacuated.
-- **Per-Elevator Serviceable Floor Restrictions & Isolated-Floor Guard**: Configure each elevator (`E1–E8`, `EM1–EM2`) with zone presets (`All`, `Low Zone`, `High Zone`, `Odd`, `Even`) or toggle individual floors ON/OFF. Includes visual 3D shaft block markers, end-to-end cumulative wait/ride tracking for `1F` transfers, and a live **Isolated Floor Warning + 1-Click Auto-Fix**.
-- **Per-Floor Usage, Occupant Density, Scenarios & Save/Export**: Assign each floor a purpose (`Parking`, `Main Lobby`, `Office`, `Retail`, `Cafeteria`, `Residential`, `Executive`, `Mechanical/Refuge`) and occupant count (`0–300 pax`), load real-world presets (`Office 30F/B6`, `Mixed 24F/B5`, `Hospital 14F/B3`), auto-persist settings in `localStorage`, and **Export / Import JSON** configurations.
-- **6 Dispatch Algorithms + Benchmark + O(1) Sliding Telemetry**: Switch live between `SCAN`, `LOOK`, `Nearest Car (ETA)`, `Zone Split`, `Destination Dispatch (DCS)`, and `AI Adaptive`, or run a 3-minute seeded benchmark across all 6—backed by bounded O(1) incremental + 3-minute sliding-window metrics.
-- **Dual AI Optimization — EXAONE API & Google Gemini API (`/api/exaone`, `/api/gemini`)**: Switch seamlessly between LG AI Research **EXAONE API** (`k-exaone_v2.5`) and Google **Gemini API** (`gemini-3.8-flash`, `gemini-3.5-flash-lite`, `gemini-4-argon`, `gemini-4-carbon`)—or type any custom model ID. Supports AI-recommended car zoning (`keep`/`all`/`low_high`/`odd_even`), same-seed A/B verification, and a side-by-side **Provider Comparison Strip (`EXAONE vs Gemini vs Local`)**.
-- **Bilingual UI (EN / 한국어)**: English by default with instant one-click switch to Korean, plus Dark/Light theme toggle.
+- **3D Architectural WebGL Viewport, Rooftop Lounge (`RF`) & Follow Camera**: Real-time 3D building with adjustable above-ground floors (`3F–36F`), toggleable open-air **Rooftop Lounge (`RF`)** garden terrace (lawn, wood deck, benches, trees, parapet railings, elevator penthouse), subterranean basement cutaway (`0–B8`), floor-to-floor height (`2.8m–5.0m`), hoist cables, counterweights, sliding doors, animated passengers, and **3D Follow Camera** (`Follow: E1..EM2`).
+- **Separate Hall-Button Emergency / Firefighter Elevators (`EM1–EM2`)**: Add `0–2` crimson emergency cars with realistic call isolation (`Separate Button · Default`, `1F Standby Only`, or `Call With Passengers`), configurable passenger usage of the separate EM hall button (`0%–50%`, default `15%` with crowd-spillover behavior), manual button-type dispatch, and full **Emergency / Fire Recall Mode** with live **Evacuation Complete** timer.
+- **1-Day / 1-Week / 1-Month Occupant-Scaled Auto-Schedule & Dual Hourly Charts**: Automatically cycles Morning Rush (`07:00`), Lunch Peak (`11:30`, including Cafeteria & Rooftop Lounge), Evening Rush (`17:30`), Overtime, Late Night & Weekends scaled realistically to building occupants (`~5.25 trips/occupant/weekday`). Includes:
+  - **Live 3D Schedule** (`1x–2000x` speed) + 1-click **Time-of-Day Jump Bar** (`08:00 AM`, `12:00 Lunch`, `18:00 PM`, `23:00 Night`).
+  - **Fast-Run Statistics Report** with dedicated **Hourly Avg Wait Time** (attributed to call-origin hour) and **Hourly Throughput (`pax/h`)** charts, synchronized hover inspector, **Expandable Full-Screen Report Modal**, and **UTF-8 BOM CSV Export**.
+  - **24-Hour 6-Algorithm Comparison (`24h All 6`)** across all 6 dispatch algorithms on the exact same occupant-scaled 24h seed.
+- **Collective-Selective Anti-Starvation Dispatch (`6 Algorithms`)**: Switch live between `SCAN`, `LOOK`, `Nearest Car (ETA)`, `Zone Split`, `Destination Dispatch (DCS)`, and `AI Adaptive`. Collective-selective top-down/bottom-up turnaround sweeps and wait-age urgency (`> 45s / > 60s`) prevent upper-floor starvation during saturated evening down-peak traffic.
+- **Per-Elevator Serviceable Floor Restrictions & Per-Floor Usage / Occupants**: Configure each elevator (`E1–E8`, `EM1–EM2`) with zone presets (`All`, `Low`, `High`, `Odd`, `Even`) or individual floor toggles, **Isolated Floor Warning + 1-Click Auto-Fix**, per-floor usage (`Parking`, `Main Lobby`, `Office`, `Retail`, `Cafeteria`, `Rooftop Lounge`, `Residential`, `Executive`, `Mechanical/Refuge`) and occupants (`0–300 pax`), plus real-world scenarios (`Office 30F/B6`, `Mixed 24F/B5`, `Hospital 14F/B3`).
+- **Local Browser Persistence, JSON Export/Import & Factory Reset**: Automatically remembers all building, floor, car, speed, schedule, language, theme, and AI provider settings in browser `localStorage` across page reloads, with **Export / Import JSON** and a 1-click **Defaults (Factory Reset)** button.
+- **Dual AI Optimization — EXAONE API & Google Gemini API (`/api/exaone`, `/api/gemini`)**: Switch between LG AI Research **EXAONE API** (`k-exaone_v2.5`, `exaone-4.0-32b`, `exaone-3.5-32b-instruct`) and Google **Gemini API** (`gemini-2.5-flash`, `gemini-2.5-pro`, `gemini-2.5-flash-lite`, `gemini-2.0-flash`)—or type any custom model ID. Supports AI-recommended car zoning, same-seed A/B verification, and a side-by-side **Provider Comparison Strip (`EXAONE vs Gemini vs Local`)**.
+- **Bilingual UI (EN / 한국어) & Dark/Light Theme**: Full English and Korean interface with live per-floor average wait times in the Heatmap tab.
 
 ## Screenshots
 
-### 1. 3D Building Overview (`4 Std + 1 Emergency Car`, English Default)
+### 1. 3D Building Overview (`15F+RF / B3`, `4 Std + 1 Emergency Car`, English)
 ![Overview English](./screenshots/01-overview-en.png)
 
 ### 2. Per-Car Serviceable Floor Matrix & Per-Floor Usage / Occupants Editor
@@ -40,8 +44,11 @@
 ### 4. Dual AI Optimization (EXAONE / Gemini API) & A/B Verification
 ![AI Optimization](./screenshots/04-exaone-ai-optimization-en.png)
 
-### 5. Live Floor Demand Heatmap (Usage · Occupants · Waiting)
+### 5. Live Floor Demand Heatmap (Usage · Avg Wait · Queue)
 ![Korean Heatmap](./screenshots/05-korean-heatmap-kr.png)
+
+### 6. Auto-Schedule Period Statistics Report (Expanded Modal · Dual Hourly Graphs · Korean)
+![Schedule Statistics Report Korean](./screenshots/06-schedule-stats-report-kr.png)
 
 ---
 
@@ -54,13 +61,14 @@
 2. *(Optional)* In Vercel **Project Settings → Environment Variables**, configure:
    - `EXAONE_API_KEY`: Your LG AI Research EXAONE API key (enables zero-config `/api/exaone` calls).
    - `GEMINI_API_KEY`: Your Google AI Studio Gemini API key (enables zero-config `/api/gemini` calls).
+   - `GEMINI_MODEL` *(optional)*: Defaults to `gemini-2.5-flash`.
    - `EXAONE_API_URL` *(optional)*: Defaults to `https://api.exaone.ai/v1/chat/completions`.
-   - `ALLOWED_ORIGIN` *(optional)*: Comma-separated extra CORS origins if calling `/api/exaone` or `/api/gemini` cross-origin (same-origin & `localhost` are allowed automatically; both endpoints enforce a 64 KB payload cap, 20 req/min/IP rate limit, and 25s upstream timeout).
+   - `ALLOWED_ORIGIN` *(optional)*: Comma-separated extra CORS origins if calling `/api/exaone` or `/api/gemini` cross-origin (shared `api/_utils.js` enforces same-origin/`localhost` CORS, 64 KB payload cap, 20 req/min/IP rate limit, and 25s upstream timeout).
 
 ## Local Development & Tests
 
 ```bash
-npm test       # Run automated simulation & proxy security tests (Node.js 22+)
+npm test       # Run all 15 automated simulation & proxy security tests (Node.js 22+)
 npm run dev    # Serve locally on port 3000
 npm run proxy  # Optional local EXAONE CORS proxy
 ```

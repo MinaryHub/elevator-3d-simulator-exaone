@@ -518,3 +518,33 @@ for (const [name, relPath] of [['EXAONE proxy', '../api/exaone.js'], ['Gemini pr
     }
   });
 }
+
+test('P95 wait percentile, Service Grade (A-D), schedule report P95/Grade, and event/stop log tagging work deterministically', () => {
+  const sim = new simMod.ElevatorSimulation({
+    aboveFloors: 15, basementFloors: 3, includeRooftop: true,
+    elevatorCount: 4, emergencyElevatorCount: 1,
+    arrivalRatePerMin: 36, algorithm: 'LOOK'
+  }, 2026);
+  sim.addLog('Manual passenger call test');
+  for (let i = 0; i < 1800; i++) sim.step(0.1);
+
+  const m = sim.getMetrics();
+  assert.ok(m.served > 30, 'expected served passengers');
+  assert.ok(m.p95Wait >= m.avgWait * 0.5 && m.p95Wait <= m.maxWait + 1e-6, `p95Wait (${m.p95Wait}) must be bounded by maxWait (${m.maxWait})`);
+  assert.ok(['A', 'B', 'C', 'D'].includes(m.serviceGrade), `unexpected serviceGrade: ${m.serviceGrade}`);
+  assert.ok(sim.waitSamples.length <= 2048, 'waitSamples reservoir must stay bounded at 2048');
+
+  const stopLogs = sim.logs.filter(l => l.kind === 'stop');
+  const eventLogs = sim.logs.filter(l => l.kind === 'event');
+  assert.ok(stopLogs.length > 0, 'expected routine stop logs tagged with kind="stop"');
+  assert.ok(eventLogs.some(l => l.msg.includes('Manual passenger call test')), 'expected dispatch/system logs tagged with kind="event"');
+
+  // Verify schedule report includes p95Wait and serviceGrade and caps waitSamples <= 2048 over 4,000+ trips
+  const dayRunner = simMod.createScheduleSim(sim.config, 1, 202612);
+  while (!dayRunner.scheduleDone) dayRunner.stepFast(0.25);
+  const rep = dayRunner.getScheduleReport();
+  assert.equal(dayRunner.waitSamples.length, 2048);
+  assert.ok(rep.p95Wait >= rep.avgWait * 0.8 && rep.p95Wait <= rep.maxWait + 1e-6, `schedule p95Wait (${rep.p95Wait}) should exceed or track avgWait (${rep.avgWait}) and stay <= maxWait (${rep.maxWait})`);
+  assert.ok(['A', 'B', 'C', 'D'].includes(rep.serviceGrade));
+});
+
